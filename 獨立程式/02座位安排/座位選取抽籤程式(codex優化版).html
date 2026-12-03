@@ -259,27 +259,52 @@
 
     <!-- ================= 右側工作區 ================= -->
     <section class="order-1 lg:order-2 space-y-3 min-w-0">
-      <div class="card p-3 flex flex-wrap items-center gap-2">
-        <div class="seg" role="group" aria-label="操作模式">
-          <button data-mode="arrange" aria-pressed="true">🪑 排座位</button>
-          <button data-mode="layout" aria-pressed="false">🧱 編輯格局</button>
-        </div>
-        <button id="btnRandom" class="btn btn-primary">🎲 隨機分配</button>
-        <button id="btnUndo" class="btn btn-plain" disabled title="復原上一步（Ctrl+Z）">↶ 復原</button>
-        <button id="btnClearSeats" class="btn btn-danger">清除安排</button>
-        <div class="flex items-center gap-2 ml-auto">
-          <div class="seg" role="group" aria-label="視角">
-            <button data-view="student" aria-pressed="true">學生視角</button>
-            <button data-view="teacher" aria-pressed="false">教師視角</button>
+      <div class="card p-3 space-y-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="seg" role="group" aria-label="操作模式">
+            <button data-mode="arrange" aria-pressed="true">🪑 排座位</button>
+            <button data-mode="layout" aria-pressed="false">🧱 編輯格局</button>
           </div>
-          <div class="relative">
-            <button id="btnDownloadMenu" class="btn btn-plain" aria-haspopup="true" aria-expanded="false">⬇ 下載</button>
-            <div id="downloadMenu" class="hidden absolute right-0 mt-1 w-44 card p-1 z-30">
-              <button data-png="student" class="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-100 text-sm font-semibold">學生視角 PNG</button>
-              <button data-png="teacher" class="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-100 text-sm font-semibold">教師視角 PNG</button>
+          <button id="btnRandom" class="btn btn-primary">🎲 隨機分配</button>
+          <button id="btnUndo" class="btn btn-plain" disabled title="復原上一步（Ctrl+Z）">↶ 復原</button>
+          <button id="btnClearSeats" class="btn btn-danger">清除安排</button>
+          <div class="flex items-center gap-2 ml-auto">
+            <div class="seg" role="group" aria-label="視角">
+              <button data-view="student" aria-pressed="true">學生視角</button>
+              <button data-view="teacher" aria-pressed="false">教師視角</button>
             </div>
+            <div class="relative">
+              <button id="btnDownloadMenu" class="btn btn-plain" aria-haspopup="true" aria-expanded="false">⬇ 下載</button>
+              <div id="downloadMenu" class="hidden absolute right-0 mt-1 w-44 card p-1 z-30">
+                <button data-png="student" class="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-100 text-sm font-semibold">學生視角 PNG</button>
+                <button data-png="teacher" class="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-100 text-sm font-semibold">教師視角 PNG</button>
+              </div>
+            </div>
+            <button id="btnFullscreen" class="btn btn-plain" title="全螢幕投影座位表">🖥 投影</button>
           </div>
-          <button id="btnFullscreen" class="btn btn-plain" title="全螢幕投影座位表">🖥 投影</button>
+        </div>
+        <div id="randomOptsBar" class="pt-2 border-t border-slate-100 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm">
+          <label class="inline-flex items-center gap-1.5 font-bold text-slate-700 cursor-pointer select-none">
+            <input id="chkAvoidHistory" type="checkbox" class="w-4 h-4 accent-indigo-600 rounded">
+            <span>隨機參考前幾次座位（不重複／不左右前後對調）</span>
+          </label>
+          <span id="randomOptsHint" class="text-xs text-slate-400">勾選後會避開先前的相同座位、左右前後相鄰與對調，追求最大隨機分散</span>
+          <div id="randomOptsControls" class="hidden flex-wrap items-center gap-2 text-xs">
+            <select id="selRecentCount" class="field !w-auto !py-1 !px-2 text-xs font-semibold">
+              <option value="1">最近 1 次紀錄</option>
+              <option value="2">最近 2 次紀錄</option>
+              <option value="3">最近 3 次紀錄</option>
+              <option value="5">最近 5 次紀錄</option>
+              <option value="0">全部紀錄</option>
+              <option value="custom">自選紀錄…</option>
+            </select>
+            <label class="inline-flex items-center gap-1 font-semibold text-slate-600 cursor-pointer select-none" title="隨機重排時也避開目前畫面上的座位">
+              <input id="chkIncludeCurrent" type="checkbox" class="w-3.5 h-3.5 accent-indigo-600 rounded">
+              <span>含目前座位</span>
+            </label>
+            <button id="btnRandomOpts" type="button" class="btn btn-soft btn-sm">⚙ 細項／選紀錄</button>
+            <span id="randomRefSummary" class="text-xs text-indigo-700 font-semibold"></span>
+          </div>
         </div>
       </div>
 
@@ -341,6 +366,63 @@
     </div>
   </div>
 
+  <!-- 隨機分配參考設定 -->
+  <div id="randomOptsModal" class="fixed inset-0 z-[70] bg-black/50 hidden items-center justify-center p-4">
+    <div role="dialog" aria-modal="true" aria-labelledby="randomModalTitle" class="w-full max-w-lg card p-5 max-h-[90vh] overflow-y-auto space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 id="randomModalTitle" class="text-lg font-black">🎲 隨機分配參考設定</h3>
+        <button id="btnCloseRandomModal" type="button" class="btn btn-plain btn-sm">關閉（Esc）</button>
+      </div>
+
+      <label class="flex items-center gap-2 p-3 rounded-xl border border-indigo-200 bg-indigo-50/70 cursor-pointer select-none">
+        <input id="modalAvoidHistory" type="checkbox" class="w-4 h-4 accent-indigo-600 rounded">
+        <span class="font-bold text-indigo-950 text-sm">啟用「參考前幾次座位」最大隨機分散</span>
+      </label>
+
+      <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2 text-sm">
+        <div class="font-bold text-slate-800">避開規則</div>
+        <label class="flex items-start gap-2 cursor-pointer select-none">
+          <input id="optAvoidSameSeat" type="checkbox" class="mt-0.5 w-4 h-4 accent-indigo-600 rounded">
+          <span><b>避開相同座位</b><span class="block text-xs text-slate-500">不重複坐回參考座位表中的同一個位置</span></span>
+        </label>
+        <label class="flex items-start gap-2 cursor-pointer select-none">
+          <input id="optAvoidAdjacent" type="checkbox" class="mt-0.5 w-4 h-4 accent-indigo-600 rounded">
+          <span><b>避開左右／前後相鄰與對調</b><span class="block text-xs text-slate-500">不與先前坐左、右、前、後的同學再度相鄰，並禁止相鄰兩人僅左右或前後對調</span></span>
+        </label>
+        <label class="flex items-start gap-2 cursor-pointer select-none">
+          <input id="optAvoidNearArea" type="checkbox" class="mt-0.5 w-4 h-4 accent-indigo-600 rounded">
+          <span><b>拉開座位區域距離</b><span class="block text-xs text-slate-500">避免只位移一格，或一直留在同一排／同一行／相近區域</span></span>
+        </label>
+      </div>
+
+      <div class="space-y-2 text-sm">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="font-bold text-slate-800">要參考哪些座位表？</span>
+          <div class="flex flex-wrap gap-1">
+            <button type="button" class="btn btn-plain btn-sm" data-rpreset="1">近 1 次</button>
+            <button type="button" class="btn btn-plain btn-sm" data-rpreset="2">近 2 次</button>
+            <button type="button" class="btn btn-plain btn-sm" data-rpreset="3">近 3 次</button>
+            <button type="button" class="btn btn-plain btn-sm" data-rpreset="5">近 5 次</button>
+            <button type="button" class="btn btn-plain btn-sm" data-rpreset="0">全部</button>
+          </div>
+        </div>
+        <label class="flex items-center justify-between gap-2 rounded-xl border border-slate-200 px-3 py-2 cursor-pointer select-none hover:bg-slate-50">
+          <span class="inline-flex items-center gap-2 font-semibold">
+            <input id="modalIncludeCurrent" type="checkbox" class="w-4 h-4 accent-indigo-600 rounded">
+            <span>目前畫面上的座位表</span>
+          </span>
+          <span id="modalCurrentStatus" class="text-xs text-slate-500"></span>
+        </label>
+        <div id="modalHistoryCheckList" class="max-h-52 overflow-y-auto space-y-1.5"></div>
+      </div>
+
+      <div class="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
+        <button id="btnRandomModalDone" type="button" class="btn btn-plain">完成</button>
+        <button id="btnRandomModalRun" type="button" class="btn btn-primary">🎲 依此設定隨機分配</button>
+      </div>
+    </div>
+  </div>
+
   <div id="toast" class="toast hidden" role="status" aria-live="polite">
     <div class="flex items-center gap-3 rounded-xl bg-slate-900 text-white px-4 py-2.5 shadow-xl text-sm font-semibold"><span id="toastText"></span><button id="toastAction" class="hidden px-2 py-0.5 rounded bg-white/20 hover:bg-white/30"></button></div>
   </div>
@@ -360,6 +442,7 @@
       sel: null,          // 選取的座位 {r,c}
       pick: null,         // 從未安排區選取的學生 key
       modal: null,        // 詳細設定中的座位 {r,c}
+      randomModal: false, // 隨機參考設定視窗是否開啟
       drag: null,
       excelWorkbook: null,
       namesDirty: false,
@@ -410,11 +493,37 @@
     };
 
     // ---------- 班級方案 ----------
+    const defaultRandomOpts = () => ({
+      enabled: false,
+      mode: 'recent',      // 'recent' | 'custom'
+      recentCount: 3,      // 1, 2, 3, 5, 0 (0 代表全部紀錄)
+      includeCurrent: true,
+      selectedIds: [],     // mode === 'custom' 時勾選的 history id 陣列
+      avoidSameSeat: true, // 不重複坐回相同位置 (r, c)
+      avoidAdjacent: true, // 不與前幾次左右／前後相鄰同學再相鄰，並嚴禁左右／前後對調
+      avoidNearArea: true, // 拉開距離，避免只位移一格或一直留在同排／同行／近鄰區
+    });
+    function normalizeRandomOpts(o) {
+      const d = defaultRandomOpts();
+      if (!o || typeof o !== 'object') return d;
+      const rc = parseInt(o.recentCount, 10);
+      return {
+        enabled: !!o.enabled,
+        mode: o.mode === 'custom' ? 'custom' : 'recent',
+        recentCount: [0, 1, 2, 3, 5].includes(rc) ? rc : (rc > 0 ? clamp(rc, 1, 20) : d.recentCount),
+        includeCurrent: o.includeCurrent !== false,
+        selectedIds: Array.isArray(o.selectedIds) ? [...new Set(o.selectedIds.map(String))] : [],
+        avoidSameSeat: o.avoidSameSeat !== false,
+        avoidAdjacent: o.avoidAdjacent !== false,
+        avoidNearArea: o.avoidNearArea !== false,
+      };
+    }
+
     const cls = () => state.classes.find(c => c.id === state.activeId) || state.classes[0];
     const emptySeat = () => ({ blocked: false, locked: false, student: null });
     const makeSeats = (rows, cols) => Array.from({ length: rows }, () => Array.from({ length: cols }, emptySeat));
     function newClass(name) {
-      return { id: uid(), name: name || '新的班級', className: '', roomName: '', rows: 5, cols: 6, seats: makeSeats(5, 6), students: [], history: [], currentRecordName: '' };
+      return { id: uid(), name: name || '新的班級', className: '', roomName: '', rows: 5, cols: 6, seats: makeSeats(5, 6), students: [], history: [], currentRecordName: '', randomOpts: defaultRandomOpts() };
     }
     const allSeats = C => C.seats.flat();
     const recordOf = (C, s) => s ? C.students.find(x => keyOf(x) === keyOf(s)) || null : null;
@@ -480,6 +589,7 @@
         id: String(p.id || uid()), name,
         className: String(p.className || '').trim(), roomName: String(p.roomName || '').trim(),
         rows, cols, seats, students, history, currentRecordName: String(p.currentRecordName || ''),
+        randomOpts: normalizeRandomOpts(p.randomOpts),
       };
     }
 
@@ -614,34 +724,539 @@
       return a;
     }
 
+    function buildStudentResolver(students) {
+      const keySet = new Set();
+      const nameCounts = new Map();
+      const nameToKey = new Map();
+      (students || []).forEach(s => {
+        const k = keyOf(s);
+        if (!k) return;
+        keySet.add(k);
+        nameCounts.set(s.name, (nameCounts.get(s.name) || 0) + 1);
+        nameToKey.set(s.name, k);
+      });
+      const uniqueNameMap = new Map();
+      nameCounts.forEach((cnt, name) => { if (cnt === 1) uniqueNameMap.set(name, nameToKey.get(name)); });
+      return stu => {
+        if (!stu) return '';
+        const k = keyOf(stu);
+        if (keySet.has(k)) return k;
+        if (stu.name && uniqueNameMap.has(stu.name)) return uniqueNameMap.get(stu.name);
+        return k;
+      };
+    }
+
+    function seatSignature(seats, rows, cols, resolveKey) {
+      const parts = [];
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const stu = seats?.[r]?.[c]?.student;
+          if (stu) parts.push(`${r},${c}:${resolveKey(stu)}`);
+        }
+      }
+      return parts.join('|');
+    }
+
+    function getActiveReferenceCharts(C) {
+      const opts = ensureRandomOpts(C);
+      const resolveKey = buildStudentResolver(C.students);
+      const candidates = [];
+      if (opts.includeCurrent) {
+        candidates.push({ label: '目前座位表', rows: C.rows, cols: C.cols, seats: C.seats, historyId: null });
+      }
+      const histList = opts.mode === 'custom'
+        ? C.history.filter(h => opts.selectedIds.includes(h.id))
+        : (opts.recentCount === 0 ? C.history : C.history.slice(0, opts.recentCount));
+      histList.forEach(h => {
+        candidates.push({ label: h.name, rows: h.rows, cols: h.cols, seats: h.seats, historyId: h.id });
+      });
+
+      const refs = [];
+      const seenSig = new Map();
+      const historyIdsUsed = new Set();
+      candidates.forEach(item => {
+        const sig = seatSignature(item.seats, item.rows, item.cols, resolveKey);
+        if (!sig) return;
+        if (seenSig.has(sig)) {
+          const existing = seenSig.get(sig);
+          if (!existing.historyId && item.historyId) {
+            existing.label = item.label;
+            existing.historyId = item.historyId;
+            historyIdsUsed.add(item.historyId);
+          }
+          return;
+        }
+        const entry = { ...item };
+        seenSig.set(sig, entry);
+        refs.push(entry);
+        if (entry.historyId) historyIdsUsed.add(entry.historyId);
+      });
+      return { refs, historyIdsUsed };
+    }
+
+    function evaluateAssignmentMetrics(C, finalSeats, refs, resolveKey) {
+      const curPos = new Map();
+      const curGrid = new Map();
+      const lockedSet = new Set();
+      for (let r = 0; r < C.rows; r++) {
+        for (let c = 0; c < C.cols; c++) {
+          const cell = finalSeats[r]?.[c];
+          const stu = cell?.student;
+          if (!stu) continue;
+          const k = resolveKey(stu);
+          curPos.set(k, { r, c });
+          curGrid.set(`${r},${c}`, k);
+          if (cell.locked) lockedSet.add(k);
+        }
+      }
+      const curAdj = new Set();
+      curPos.forEach((p, k1) => {
+        [[0, 1], [1, 0]].forEach(([dr, dc]) => {
+          const k2 = curGrid.get(`${p.r + dr},${p.c + dc}`);
+          if (k2 && k2 !== k1 && !(lockedSet.has(k1) && lockedSet.has(k2))) {
+            curAdj.add(k1 < k2 ? `${k1}||${k2}` : `${k2}||${k1}`);
+          }
+        });
+      });
+
+      const sameSeat = new Set();
+      const shiftOne = new Set();
+      const sameAdj = new Set();
+      const directSwap = new Set();
+
+      refs.forEach(ref => {
+        const refPos = new Map();
+        const refGrid = new Map();
+        for (let r = 0; r < ref.rows; r++) {
+          for (let c = 0; c < ref.cols; c++) {
+            const stu = ref.seats?.[r]?.[c]?.student;
+            if (!stu) continue;
+            const k = resolveKey(stu);
+            refPos.set(k, { r, c });
+            refGrid.set(`${r},${c}`, k);
+          }
+        }
+        refPos.forEach((rp, k) => {
+          const cp = curPos.get(k);
+          if (cp && !lockedSet.has(k)) {
+            const dist = Math.abs(cp.r - rp.r) + Math.abs(cp.c - rp.c);
+            if (dist === 0) sameSeat.add(k);
+            else if (dist === 1) shiftOne.add(k);
+          }
+          [[0, 1], [1, 0]].forEach(([dr, dc]) => {
+            const k2 = refGrid.get(`${rp.r + dr},${rp.c + dc}`);
+            if (!k2 || k2 === k) return;
+            const pk = k < k2 ? `${k}||${k2}` : `${k2}||${k}`;
+            if (curAdj.has(pk)) sameAdj.add(pk);
+          });
+          if (cp && !lockedSet.has(k)) {
+            const other = refGrid.get(`${cp.r},${cp.c}`);
+            if (other && other !== k && !lockedSet.has(other)) {
+              const otherCur = curPos.get(other);
+              if (otherCur && otherCur.r === rp.r && otherCur.c === rp.c) {
+                directSwap.add(k < other ? `${k}||${other}` : `${other}||${k}`);
+              }
+            }
+          }
+        });
+      });
+      return { sameSeat: sameSeat.size, directSwap: directSwap.size, sameAdj: sameAdj.size, shiftOne: shiftOne.size };
+    }
+
+    function optimizeRandomAssignment(C, freeCoords, movableStudents, lockedCoords, refs, opts) {
+      const K = freeCoords.length;
+      const N = movableStudents.length;
+      const L = lockedCoords.length;
+      const totalStu = N + L;
+      const resolveKey = buildStudentResolver(C.students);
+
+      const stuKeyToIdx = new Map();
+      movableStudents.forEach((s, i) => stuKeyToIdx.set(resolveKey(s), i));
+      lockedCoords.forEach((lc, j) => stuKeyToIdx.set(resolveKey(lc.student), N + j));
+
+      const coordToFreeIdx = new Map();
+      freeCoords.forEach((fc, idx) => coordToFreeIdx.set(`${fc.r},${fc.c}`, idx));
+
+      const freeNeighbors = Array.from({ length: K }, () => []);
+      for (let i = 0; i < K; i++) {
+        const { r, c } = freeCoords[i];
+        [[0, 1], [1, 0], [0, -1], [-1, 0]].forEach(([dr, dc]) => {
+          const j = coordToFreeIdx.get(`${r + dr},${c + dc}`);
+          if (j !== undefined) freeNeighbors[i].push(j);
+        });
+      }
+
+      const lockedGridMap = new Map();
+      lockedCoords.forEach((lc, j) => lockedGridMap.set(`${lc.r},${lc.c}`, N + j));
+      const lockedNeighbors = Array.from({ length: K }, () => []);
+      for (let i = 0; i < K; i++) {
+        const { r, c } = freeCoords[i];
+        [[0, 1], [1, 0], [0, -1], [-1, 0]].forEach(([dr, dc]) => {
+          const lu = lockedGridMap.get(`${r + dr},${c + dc}`);
+          if (lu !== undefined) lockedNeighbors[i].push(lu);
+        });
+      }
+
+      const W_SAME_SEAT = 1000;
+      const W_PAIR_SWAP = 600;
+      const W_ADJ_PAIR = 450;
+      const W_SELF_SHIFT1 = 350;
+      const W_NEAR_DIST2 = 75;
+      const W_SAME_ROW = 45;
+      const W_SAME_COL = 30;
+      const W_DIAG_PAIR = 20;
+
+      const pairAdjCost = new Float64Array(totalStu * totalStu);
+      const seatCost = new Float64Array(N * K);
+      const R = refs.length;
+      const refWeights = new Float64Array(R);
+      const histOcc = Array.from({ length: R }, () => new Int32Array(K).fill(-1));
+
+      for (let t = 0; t < R; t++) {
+        const ref = refs[t];
+        const w = Math.max(0.25, Math.pow(0.75, t));
+        refWeights[t] = w;
+        const posMap = new Map();
+        const refGrid = new Map();
+        for (let r = 0; r < ref.rows; r++) {
+          for (let c = 0; c < ref.cols; c++) {
+            const stu = ref.seats?.[r]?.[c]?.student;
+            if (!stu) continue;
+            const u = stuKeyToIdx.get(resolveKey(stu));
+            if (u === undefined) continue;
+            posMap.set(u, { r, c });
+            refGrid.set(`${r},${c}`, u);
+            if (u < N) {
+              const fs = coordToFreeIdx.get(`${r},${c}`);
+              if (fs !== undefined) histOcc[t][fs] = u;
+            }
+          }
+        }
+        if (opts.avoidAdjacent) {
+          posMap.forEach((p, u) => {
+            [[0, 1], [1, 0], [0, -1], [-1, 0]].forEach(([dr, dc]) => {
+              const v = refGrid.get(`${p.r + dr},${p.c + dc}`);
+              if (v !== undefined && u < v) {
+                pairAdjCost[u * totalStu + v] += W_ADJ_PAIR * w;
+                pairAdjCost[v * totalStu + u] += W_ADJ_PAIR * w;
+              }
+            });
+            [[1, 1], [1, -1], [-1, 1], [-1, -1]].forEach(([dr, dc]) => {
+              const v = refGrid.get(`${p.r + dr},${p.c + dc}`);
+              if (v !== undefined && u < v) {
+                pairAdjCost[u * totalStu + v] += W_DIAG_PAIR * w;
+                pairAdjCost[v * totalStu + u] += W_DIAG_PAIR * w;
+              }
+            });
+          });
+        }
+        posMap.forEach((p0, u) => {
+          if (u >= N) return;
+          const base = u * K;
+          for (let s = 0; s < K; s++) {
+            const { r, c } = freeCoords[s];
+            const dist = Math.abs(r - p0.r) + Math.abs(c - p0.c);
+            let add = 0;
+            if (opts.avoidSameSeat && dist === 0) add += W_SAME_SEAT * w;
+            if ((opts.avoidAdjacent || opts.avoidNearArea) && dist === 1) add += W_SELF_SHIFT1 * w;
+            if (opts.avoidNearArea) {
+              if (dist === 2) add += W_NEAR_DIST2 * w;
+              if (r === p0.r && dist > 0) add += W_SAME_ROW * w;
+              if (c === p0.c && dist > 0) add += W_SAME_COL * w;
+            }
+            if (add) seatCost[base + s] += add;
+          }
+        });
+      }
+
+      if (opts.avoidAdjacent) {
+        for (let s = 0; s < K; s++) {
+          const ln = lockedNeighbors[s];
+          if (!ln.length) continue;
+          for (let u = 0; u < N; u++) {
+            let add = 0;
+            const base = u * totalStu;
+            for (let j = 0; j < ln.length; j++) add += pairAdjCost[base + ln[j]];
+            if (add) seatCost[u * K + s] += add;
+          }
+        }
+      }
+
+      const calcTotalCost = assign => {
+        let cost = 0;
+        for (let s = 0; s < K; s++) {
+          const u = assign[s];
+          if (u < 0) continue;
+          cost += seatCost[u * K + s];
+          if (opts.avoidAdjacent) {
+            const nbs = freeNeighbors[s];
+            const base = u * totalStu;
+            for (let j = 0; j < nbs.length; j++) {
+              const nb = nbs[j];
+              if (nb > s && assign[nb] >= 0) cost += pairAdjCost[base + assign[nb]];
+            }
+          }
+        }
+        if (opts.avoidAdjacent && R > 0) {
+          for (let t = 0; t < R; t++) {
+            const ho = histOcc[t];
+            const pen = W_PAIR_SWAP * refWeights[t];
+            for (let a = 0; a < K; a++) {
+              const u = assign[a];
+              if (u < 0) continue;
+              const hu = ho[a];
+              if (hu < 0 || hu === u) continue;
+              for (let b = a + 1; b < K; b++) {
+                const v = assign[b];
+                if (v === hu && ho[b] === u) cost += pen;
+              }
+            }
+          }
+        }
+        return cost;
+      };
+
+      const calcSwapDelta = (assign, posOfStu, s1, s2) => {
+        const u = assign[s1], v = assign[s2];
+        if (u === v) return 0;
+        let delta = 0;
+        if (v >= 0) delta += seatCost[v * K + s1];
+        if (u >= 0) delta += seatCost[u * K + s2];
+        if (u >= 0) delta -= seatCost[u * K + s1];
+        if (v >= 0) delta -= seatCost[v * K + s2];
+
+        if (opts.avoidAdjacent) {
+          const nbs1 = freeNeighbors[s1];
+          for (let j = 0; j < nbs1.length; j++) {
+            const nb = nbs1[j];
+            if (nb === s2) continue;
+            const w = assign[nb];
+            if (w < 0) continue;
+            if (v >= 0) delta += pairAdjCost[v * totalStu + w];
+            if (u >= 0) delta -= pairAdjCost[u * totalStu + w];
+          }
+          const nbs2 = freeNeighbors[s2];
+          for (let j = 0; j < nbs2.length; j++) {
+            const nb = nbs2[j];
+            if (nb === s1) continue;
+            const w = assign[nb];
+            if (w < 0) continue;
+            if (u >= 0) delta += pairAdjCost[u * totalStu + w];
+            if (v >= 0) delta -= pairAdjCost[v * totalStu + w];
+          }
+          for (let t = 0; t < R; t++) {
+            const ho = histOcc[t];
+            const pen = W_PAIR_SWAP * refWeights[t];
+            const h1 = ho[s1], h2 = ho[s2];
+            if (h1 >= 0) {
+              const b = posOfStu[h1];
+              if (b >= 0 && b !== s1 && b !== s2) {
+                const hb = ho[b];
+                if (v >= 0 && hb === v) delta += pen;
+                if (u >= 0 && hb === u) delta -= pen;
+              }
+            }
+            if (h2 >= 0) {
+              const b = posOfStu[h2];
+              if (b >= 0 && b !== s1 && b !== s2) {
+                const hb = ho[b];
+                if (u >= 0 && hb === u) delta += pen;
+                if (v >= 0 && hb === v) delta -= pen;
+              }
+            }
+            if (u >= 0 && v >= 0) {
+              if (h1 === u && h2 === v) delta += pen;
+              if (h1 === v && h2 === u) delta -= pen;
+            }
+          }
+        }
+        return delta;
+      };
+
+      const applySwap = (assign, posOfStu, s1, s2) => {
+        const u = assign[s1], v = assign[s2];
+        assign[s1] = v; assign[s2] = u;
+        if (u >= 0) posOfStu[u] = s2;
+        if (v >= 0) posOfStu[v] = s1;
+      };
+
+      const pairs = [];
+      for (let i = 0; i < K; i++) for (let j = i + 1; j < K; j++) pairs.push([i, j]);
+
+      let bestAssign = null;
+      let bestCost = Infinity;
+      const tStart = performance.now();
+      const timeBudgetMs = 140;
+      const maxRestarts = K <= 1 ? 1 : 8;
+      const saSteps = K <= 1 ? 0 : Math.min(3000, Math.max(800, K * 80));
+
+      for (let restart = 0; restart < maxRestarts; restart++) {
+        if (restart > 0 && performance.now() - tStart > timeBudgetMs) break;
+        const stuOrder = shuffle([...Array(N).keys()]);
+        const assign = new Int32Array(K).fill(-1);
+        const take = Math.min(N, K);
+        for (let i = 0; i < take; i++) assign[i] = stuOrder[i];
+        // Fisher-Yates shuffle on assign
+        for (let i = K - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          const tmp = assign[i]; assign[i] = assign[j]; assign[j] = tmp;
+        }
+        const posOfStu = new Int32Array(N).fill(-1);
+        for (let s = 0; s < K; s++) if (assign[s] >= 0) posOfStu[assign[s]] = s;
+
+        let curCost = calcTotalCost(assign);
+        if (curCost < bestCost) { bestCost = curCost; bestAssign = assign.slice(); }
+        if (bestCost <= 1e-6) break;
+
+        let temp = 180;
+        const cool = saSteps > 0 ? Math.pow(1 / 180, 1 / saSteps) : 1;
+        for (let step = 0; step < saSteps; step++) {
+          const s1 = Math.floor(Math.random() * K);
+          let s2 = Math.floor(Math.random() * (K - 1));
+          if (s2 >= s1) s2++;
+          const delta = calcSwapDelta(assign, posOfStu, s1, s2);
+          if (delta <= 0 || Math.random() < Math.exp(-delta / temp)) {
+            applySwap(assign, posOfStu, s1, s2);
+            curCost += delta;
+            if (curCost < bestCost - 1e-6) {
+              bestCost = curCost; bestAssign = assign.slice();
+              if (bestCost <= 1e-6) break;
+            }
+          }
+          temp *= cool;
+        }
+        if (bestCost <= 1e-6) break;
+
+        // 隨機局部貪婪精修
+        for (let pass = 0; pass < 2; pass++) {
+          let improved = false;
+          const pOrder = shuffle(pairs);
+          for (let p = 0; p < pOrder.length; p++) {
+            const [s1, s2] = pOrder[p];
+            const delta = calcSwapDelta(assign, posOfStu, s1, s2);
+            if (delta < -1e-6) {
+              applySwap(assign, posOfStu, s1, s2);
+              curCost += delta;
+              improved = true;
+            }
+          }
+          if (!improved) break;
+        }
+        if (curCost < bestCost - 1e-6) {
+          bestCost = curCost; bestAssign = assign.slice();
+        }
+        if (bestCost <= 1e-6) break;
+      }
+
+      return { bestAssign, bestCost, resolveKey };
+    }
+
     async function randomAssign() {
       const C = cls();
       if (!C.students.length) { switchTab('names'); return toast('請先輸入學生名單並按「套用名單」'); }
       const st = stats(C);
+      const opts = ensureRandomOpts(C);
       const movable = st.assigned - st.locked;
       if (movable > 0) {
+        const buildDlgSummary = () => {
+          const { refs } = getActiveReferenceCharts(C);
+          if (!refs.length) return '尚無可參考的座位紀錄（本次分配後下次即可避開）';
+          const names = refs.slice(0, 3).map(r => escapeHTML(r.label));
+          return `將參考 <b>${refs.length}</b> 份：${names.join('、')}${refs.length > 3 ? '…' : ''}`;
+        };
         const ok = await askChoice('重新隨機分配？',
-          `<p>目前已安排 ${st.assigned} 位，其中 ${movable} 位會被重新打散${st.locked ? `；🔒 固定的 ${st.locked} 位不會移動` : ''}。</p><p class="mt-2 text-slate-500">之後可按「↶ 復原」回到原本的安排。</p>`,
-          [{ value: 'ok', label: '重新分配', style: 'primary' }, { value: 'cancel', label: '取消', style: 'plain' }]);
+          `<p>目前已安排 ${st.assigned} 位，其中 ${movable} 位會被重新打散${st.locked ? `；🔒 固定的 ${st.locked} 位不會移動` : ''}。</p>
+           <div class="mt-3 rounded-xl bg-indigo-50/70 border border-indigo-200 p-3 space-y-1.5">
+             <label class="flex items-center gap-2 font-bold text-indigo-950 cursor-pointer select-none">
+               <input id="dlgAvoidHistory" type="checkbox" class="w-4 h-4 accent-indigo-600 rounded" ${opts.enabled ? 'checked' : ''}>
+               <span>參考前幾次座位（不重複／不左右前後對調）</span>
+             </label>
+             <div id="dlgRefInfo" class="flex flex-wrap items-center justify-between gap-2 text-xs text-indigo-800 ${opts.enabled ? '' : 'hidden'}">
+               <span id="dlgRefSummary">${buildDlgSummary()}</span>
+               <button type="button" id="btnDlgRandomOpts" class="underline font-bold hover:text-indigo-600">調整參考紀錄…</button>
+             </div>
+           </div>
+           <p class="mt-2 text-slate-500">之後可按「↶ 復原」回到原本的安排。</p>`,
+          [{ value: 'ok', label: '重新分配', style: 'primary' }, { value: 'cancel', label: '取消', style: 'plain' }],
+          (bg, done) => {
+            const chk = bg.querySelector('#dlgAvoidHistory');
+            const info = bg.querySelector('#dlgRefInfo');
+            chk.addEventListener('change', () => {
+              ensureRandomOpts(C).enabled = chk.checked;
+              info.classList.toggle('hidden', !chk.checked);
+              saveLocal();
+              renderRandomOptsBar(C);
+            });
+            bg.querySelector('#btnDlgRandomOpts').addEventListener('click', () => {
+              done('cancel');
+              openRandomModal();
+            });
+          });
         if (ok !== 'ok') return;
       }
+      const { refs: rawRefs } = opts.enabled ? getActiveReferenceCharts(C) : { refs: [] };
+      const refs = rawRefs.map(r => r.seats === C.seats ? { ...r, seats: cloneData(C.seats) } : r);
       pushUndo('隨機分配');
       const lockedKeys = new Set();
-      allSeats(C).forEach(s => {
-        if (s.blocked) return;
-        if (s.locked && s.student) lockedKeys.add(keyOf(s.student));
-        else { s.student = null; s.locked = false; }
-      });
-      const free = allSeats(C).filter(s => !s.blocked && !s.student);
-      const pool = shuffle(C.students.filter(s => !lockedKeys.has(keyOf(s))));
-      const order = shuffle(free);
-      const n = Math.min(pool.length, order.length);
-      for (let i = 0; i < n; i++) order[i].student = { number: pool[i].number, name: pool[i].name };
+      const lockedCoords = [];
+      for (let r = 0; r < C.rows; r++) {
+        for (let c = 0; c < C.cols; c++) {
+          const s = C.seats[r][c];
+          if (s.blocked) continue;
+          if (s.locked && s.student) {
+            lockedKeys.add(keyOf(s.student));
+            lockedCoords.push({ r, c, student: s.student });
+          } else {
+            s.student = null; s.locked = false;
+          }
+        }
+      }
+      const freeCoords = [];
+      for (let r = 0; r < C.rows; r++) {
+        for (let c = 0; c < C.cols; c++) {
+          const s = C.seats[r][c];
+          if (!s.blocked && !s.student) freeCoords.push({ r, c, seat: s });
+        }
+      }
+      const movableStudents = C.students.filter(s => !lockedKeys.has(keyOf(s)));
+
+      let metrics = null;
+      if (opts.enabled && refs.length > 0 && movableStudents.length > 0 && freeCoords.length > 0) {
+        const res = optimizeRandomAssignment(C, freeCoords, movableStudents, lockedCoords, refs, opts);
+        for (let s = 0; s < freeCoords.length; s++) {
+          const u = res.bestAssign[s];
+          if (u >= 0) {
+            const stu = movableStudents[u];
+            freeCoords[s].seat.student = { number: stu.number, name: stu.name };
+          }
+        }
+        metrics = evaluateAssignmentMetrics(C, C.seats, refs, res.resolveKey);
+      } else {
+        const pool = shuffle(movableStudents);
+        const order = shuffle(freeCoords);
+        const n = Math.min(pool.length, order.length);
+        for (let i = 0; i < n; i++) order[i].seat.student = { number: pool[i].number, name: pool[i].name };
+      }
+
+      const placedCount = Math.min(movableStudents.length, freeCoords.length);
       state.sel = null; state.pick = null;
       setMode('arrange', true);
       commit();
-      if (pool.length > order.length) toast(`⚠ 可用座位不足：還有 ${pool.length - order.length} 位學生未安排，請到「格局」增加座位`, { ms: 5000 });
-      else toast(`🎲 已隨機分配 ${n} 位${lockedKeys.size ? `（固定 ${lockedKeys.size} 位未動）` : ''}`);
+      if (movableStudents.length > freeCoords.length) {
+        toast(`⚠ 可用座位不足：還有 ${movableStudents.length - freeCoords.length} 位學生未安排，請到「格局」增加座位`, { ms: 5000 });
+      } else if (opts.enabled && metrics) {
+        const parts = [];
+        if (opts.avoidSameSeat) parts.push(`${metrics.sameSeat} 重複座`);
+        if (opts.avoidAdjacent) {
+          parts.push(`${metrics.sameAdj} 相鄰重複`);
+          parts.push(`${metrics.directSwap} 對調`);
+        }
+        toast(`🎲 已隨機分配 ${placedCount} 位（參考 ${refs.length} 份：${parts.join('、')}${lockedKeys.size ? `；固定 ${lockedKeys.size} 位未動` : ''}）`, { ms: 4200 });
+      } else if (opts.enabled) {
+        toast(`🎲 已隨機分配 ${placedCount} 位（尚無可參考的先前座位紀錄）`, { ms: 3200 });
+      } else {
+        toast(`🎲 已隨機分配 ${placedCount} 位${lockedKeys.size ? `（固定 ${lockedKeys.size} 位未動）` : ''}`);
+      }
     }
 
     async function clearSeats() {
@@ -957,6 +1572,7 @@
       if (!rec) return;
       pushUndo(`刪除紀錄「${rec.name}」`);
       C.history = C.history.filter(h => h.id !== id);
+      if (C.randomOpts?.selectedIds?.length) C.randomOpts.selectedIds = C.randomOpts.selectedIds.filter(x => x !== id);
       if (C.currentRecordName === rec.name) C.currentRecordName = '';
       commit();
       toast(`已刪除紀錄：${rec.name}`, { action: { label: '復原', fn: undo } });
@@ -970,6 +1586,7 @@
       if (ok !== 'ok') return;
       pushUndo('清除全部紀錄');
       C.history = []; C.currentRecordName = '';
+      if (C.randomOpts) C.randomOpts.selectedIds = [];
       commit();
       toast('已清除全部紀錄', { action: { label: '復原', fn: undo } });
     }
@@ -1026,6 +1643,7 @@
       const C = cls();
       renderClassSelect();
       renderHeaderInfo(C);
+      renderRandomOptsBar(C);
       renderBoard(C);
       renderTray(C);
       renderNamesPanel(C);
@@ -1136,11 +1754,81 @@
       $('#historyCount').textContent = C.history.length ? `（${C.history.length} 筆）` : '';
       const box = $('#historyList');
       if (!C.history.length) { box.innerHTML = '<p class="text-slate-500">尚無紀錄。排好座位後輸入名稱按「保存」。</p>'; return; }
+      const usedIds = C.randomOpts?.enabled ? getActiveReferenceCharts(C).historyIdsUsed : new Set();
       box.innerHTML = C.history.map(h => `<div class="rounded-xl border ${h.name === C.currentRecordName ? 'border-indigo-300 bg-indigo-50' : 'border-slate-200'} p-2.5">
-          <div class="flex items-center justify-between gap-2"><b class="truncate">${escapeHTML(h.name)}</b><span class="text-xs text-slate-500 whitespace-nowrap">${escapeHTML(new Date(h.createdAt).toLocaleDateString('zh-TW'))}</span></div>
+          <div class="flex items-center justify-between gap-2"><div class="flex items-center gap-1.5 min-w-0"><b class="truncate">${escapeHTML(h.name)}</b>${usedIds.has(h.id) ? '<span class="px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700 text-[11px] font-bold whitespace-nowrap">隨機參考</span>' : ''}</div><span class="text-xs text-slate-500 whitespace-nowrap">${escapeHTML(new Date(h.createdAt).toLocaleDateString('zh-TW'))}</span></div>
           <div class="text-xs text-slate-500">${h.rows}×${h.cols}｜已安排 ${h.assignedCount} / ${h.assignableCount}</div>
           <div class="flex gap-1.5 mt-1.5"><button class="btn btn-soft btn-sm" data-hload="${escapeHTML(h.id)}">讀取</button><button class="btn btn-plain btn-sm" data-hpng="${escapeHTML(h.id)}">下載圖檔</button><button class="btn btn-danger btn-sm ml-auto" data-hdel="${escapeHTML(h.id)}">刪除</button></div>
         </div>`).join('');
+    }
+
+    function ensureRandomOpts(C) {
+      if (!C.randomOpts) C.randomOpts = defaultRandomOpts();
+      return C.randomOpts;
+    }
+
+    function randomRefSummaryText(C) {
+      const { refs } = getActiveReferenceCharts(C);
+      if (!refs.length) return '尚無可參考紀錄（排過一次或保存紀錄後生效）';
+      const names = refs.slice(0, 3).map(r => r.label);
+      return `參考 ${refs.length} 份：${names.join('、')}${refs.length > 3 ? '…' : ''}`;
+    }
+
+    function renderRandomOptsBar(C) {
+      const opts = ensureRandomOpts(C);
+      $('#chkAvoidHistory').checked = !!opts.enabled;
+      $('#randomOptsHint').classList.toggle('hidden', !!opts.enabled);
+      const ctrl = $('#randomOptsControls');
+      ctrl.classList.toggle('hidden', !opts.enabled);
+      ctrl.classList.toggle('flex', !!opts.enabled);
+      $('#selRecentCount').value = opts.mode === 'custom' ? 'custom' : String(opts.recentCount);
+      $('#chkIncludeCurrent').checked = !!opts.includeCurrent;
+      $('#randomRefSummary').textContent = opts.enabled ? randomRefSummaryText(C) : '';
+    }
+
+    function openRandomModal() {
+      state.randomModal = true;
+      fillRandomModal();
+      const m = $('#randomOptsModal');
+      m.classList.remove('hidden'); m.classList.add('flex');
+    }
+    function closeRandomModal() {
+      $('#randomOptsModal')?.classList.add('hidden');
+      $('#randomOptsModal')?.classList.remove('flex');
+      state.randomModal = false;
+    }
+    function fillRandomModal() {
+      const C = cls();
+      const opts = ensureRandomOpts(C);
+      const st = stats(C);
+      $('#modalAvoidHistory').checked = !!opts.enabled;
+      $('#optAvoidSameSeat').checked = !!opts.avoidSameSeat;
+      $('#optAvoidAdjacent').checked = !!opts.avoidAdjacent;
+      $('#optAvoidNearArea').checked = !!opts.avoidNearArea;
+      $('#modalIncludeCurrent').checked = !!opts.includeCurrent;
+      $('#modalCurrentStatus').textContent = st.assigned ? `目前已排 ${st.assigned} 位` : '目前無已排學生';
+      $$('[data-rpreset]').forEach(b => {
+        const active = opts.mode === 'recent' && String(opts.recentCount) === b.dataset.rpreset;
+        b.className = active ? 'btn btn-soft btn-sm' : 'btn btn-plain btn-sm';
+      });
+      const list = $('#modalHistoryCheckList');
+      if (!C.history.length) {
+        list.innerHTML = '<p class="text-xs text-slate-500 rounded-xl border border-dashed border-slate-200 p-3">尚無已保存紀錄，可至左側「④ 紀錄」保存座位表。</p>';
+        return;
+      }
+      const activeIds = opts.mode === 'recent'
+        ? new Set((opts.recentCount === 0 ? C.history : C.history.slice(0, opts.recentCount)).map(h => h.id))
+        : new Set(opts.selectedIds);
+      list.innerHTML = C.history.map(h => {
+        const checked = activeIds.has(h.id);
+        return `<label class="flex items-center justify-between gap-2 rounded-xl border ${checked ? 'border-indigo-300 bg-indigo-50/50' : 'border-slate-200'} px-3 py-2 cursor-pointer select-none hover:bg-slate-50">
+          <span class="inline-flex items-center gap-2 min-w-0">
+            <input type="checkbox" class="w-4 h-4 accent-indigo-600 rounded" data-mhist="${escapeHTML(h.id)}" ${checked ? 'checked' : ''}>
+            <span class="font-semibold truncate">${escapeHTML(h.name)}</span>
+          </span>
+          <span class="text-xs text-slate-500 whitespace-nowrap">${escapeHTML(new Date(h.createdAt).toLocaleDateString('zh-TW'))}｜${h.rows}×${h.cols}（${h.assignedCount}人）</span>
+        </label>`;
+      }).join('');
     }
 
     function renderHint() {
@@ -1432,6 +2120,7 @@
       state.sel = null; state.pick = null; state.namesDirty = false;
       clearUndo();
       closeSeatModal();
+      closeRandomModal();
       renderAll();
       $('#namesInput').value = namesText(cls());
     }
@@ -1871,7 +2560,7 @@
     }
     function hideBanner() { $('#topBanner').classList.add('hidden'); }
 
-    function askChoice(title, bodyHtml, choices) {
+    function askChoice(title, bodyHtml, choices, onOpen) {
       return new Promise(resolve => {
         const bg = document.createElement('div');
         bg.className = 'fixed inset-0 z-[80] bg-black/50 flex items-center justify-center p-4';
@@ -1890,8 +2579,9 @@
           bg.querySelector('.justify-end').appendChild(btn);
         });
         document.addEventListener('keydown', onKey, true);
+        if (typeof onOpen === 'function') onOpen(bg, done);
         document.body.appendChild(bg);
-        bg.querySelector('button')?.focus();
+        bg.querySelector('.justify-end button')?.focus();
       });
     }
 
@@ -2053,6 +2743,49 @@
     $$('[data-mode]').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
     $$('[data-view]').forEach(b => b.addEventListener('click', () => setView(b.dataset.view)));
     $('#btnRandom').addEventListener('click', randomAssign);
+    $('#chkAvoidHistory').addEventListener('change', e => {
+      const C = cls(); ensureRandomOpts(C).enabled = e.target.checked; commit();
+    });
+    $('#selRecentCount').addEventListener('change', e => {
+      const C = cls(); const opts = ensureRandomOpts(C);
+      if (e.target.value === 'custom') { opts.mode = 'custom'; commit(); openRandomModal(); return; }
+      opts.mode = 'recent'; opts.recentCount = parseInt(e.target.value, 10) || 0; commit();
+    });
+    $('#chkIncludeCurrent').addEventListener('change', e => {
+      const C = cls(); ensureRandomOpts(C).includeCurrent = e.target.checked; commit();
+    });
+    $('#btnRandomOpts').addEventListener('click', openRandomModal);
+    $('#btnCloseRandomModal').addEventListener('click', closeRandomModal);
+    $('#btnRandomModalDone').addEventListener('click', closeRandomModal);
+    $('#randomOptsModal').addEventListener('click', e => { if (e.target.id === 'randomOptsModal') closeRandomModal(); });
+    $('#btnRandomModalRun').addEventListener('click', () => { closeRandomModal(); randomAssign(); });
+    $('#modalAvoidHistory').addEventListener('change', e => {
+      const C = cls(); ensureRandomOpts(C).enabled = e.target.checked; commit(); fillRandomModal();
+    });
+    [['#optAvoidSameSeat', 'avoidSameSeat'], ['#optAvoidAdjacent', 'avoidAdjacent'], ['#optAvoidNearArea', 'avoidNearArea'], ['#modalIncludeCurrent', 'includeCurrent']].forEach(([sel, key]) => {
+      $(sel).addEventListener('change', e => {
+        const C = cls(); ensureRandomOpts(C)[key] = e.target.checked; commit(); fillRandomModal();
+      });
+    });
+    $$('[data-rpreset]').forEach(b => b.addEventListener('click', () => {
+      const C = cls(); const opts = ensureRandomOpts(C);
+      opts.mode = 'recent'; opts.recentCount = parseInt(b.dataset.rpreset, 10) || 0;
+      commit(); fillRandomModal();
+    }));
+    $('#modalHistoryCheckList').addEventListener('change', e => {
+      const inp = e.target.closest('input[data-mhist]'); if (!inp) return;
+      const C = cls(); const opts = ensureRandomOpts(C);
+      if (opts.mode !== 'custom') {
+        const base = opts.recentCount === 0 ? C.history : C.history.slice(0, opts.recentCount);
+        opts.selectedIds = base.map(h => h.id);
+        opts.mode = 'custom';
+      }
+      const id = inp.dataset.mhist;
+      const set = new Set(opts.selectedIds);
+      if (inp.checked) set.add(id); else set.delete(id);
+      opts.selectedIds = C.history.map(h => h.id).filter(x => set.has(x));
+      commit(); fillRandomModal();
+    });
     $('#btnUndo').addEventListener('click', undo);
     $('#btnClearSeats').addEventListener('click', clearSeats);
     $('#btnDownloadMenu').addEventListener('click', e => {
@@ -2169,11 +2902,12 @@
     // 鍵盤：Esc 取消選取／關閉視窗；Ctrl+Z 復原
     document.addEventListener('keydown', e => {
       if (e.key === 'Escape') {
+        if (state.randomModal) { closeRandomModal(); return; }
         if (state.modal) { closeSeatModal(); renderAll(); return; }
         if (state.sel || state.pick) { state.sel = null; state.pick = null; renderAll(); }
       }
       const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || '');
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !typing && !state.modal) { e.preventDefault(); undo(); }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !typing && !state.modal && !state.randomModal) { e.preventDefault(); undo(); }
     });
 
     // 分頁隱藏／關閉時立刻寫出
