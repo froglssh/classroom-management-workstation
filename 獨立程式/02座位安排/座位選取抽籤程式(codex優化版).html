@@ -6,6 +6,7 @@
   <title>教室座位抽籤程式 2.0</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
   <style>
     body { font-family: 'Noto Sans TC', system-ui, -apple-system, 'Microsoft JhengHei', 'PingFang TC', sans-serif; }
@@ -21,8 +22,13 @@
     .btn-danger { background:#fff; color:#be123c; border-color:#fecdd3; } .btn-danger:hover:not(:disabled) { background:#fff1f2; }
     .btn-sm { padding:.3rem .65rem; font-size:.8rem; }
     .seg { display:inline-flex; background:#e2e8f0; border-radius:.75rem; padding:.2rem; gap:.15rem; }
-    .seg button { padding:.4rem .8rem; border-radius:.6rem; font-weight:700; font-size:.88rem; color:#475569; }
+    .seg button { padding:.4rem .8rem; border-radius:.6rem; font-weight:700; font-size:.88rem; color:#475569; white-space:nowrap; }
     .seg button[aria-pressed="true"], .seg button[aria-selected="true"] { background:#fff; color:#3730a3; box-shadow:0 1px 3px rgba(15,23,42,.15); }
+    .toolbar-row { display:flex; align-items:center; gap:.35rem; flex-wrap:nowrap; }
+    .toolbar-row .btn { padding:.34rem .58rem; font-size:.82rem; gap:.25rem; }
+    .toolbar-row .seg { padding:.16rem; gap:.1rem; }
+    .toolbar-row .seg button { padding:.28rem .52rem; font-size:.8rem; }
+    @media (max-width: 780px) { .toolbar-row { flex-wrap:wrap; } }
     .tabbar { display:grid; grid-template-columns:repeat(5,1fr); gap:.2rem; background:#e2e8f0; padding:.2rem; border-radius:.8rem; }
     .tabbar button { padding:.45rem .2rem; border-radius:.6rem; font-weight:700; font-size:.82rem; color:#475569; }
     .tabbar button[aria-selected="true"] { background:#fff; color:#3730a3; box-shadow:0 1px 3px rgba(15,23,42,.15); }
@@ -95,7 +101,7 @@
     <div id="topBanner" class="hidden bg-amber-100 border-t border-amber-300 text-amber-900 text-sm px-4 py-2 flex flex-wrap items-center gap-2"></div>
   </header>
 
-  <main class="max-w-screen-2xl mx-auto px-4 py-4 grid grid-cols-1 lg:grid-cols-[minmax(320px,380px)_1fr] gap-4 items-start">
+  <main class="max-w-screen-2xl mx-auto px-4 py-4 grid grid-cols-1 lg:grid-cols-[minmax(300px,352px)_1fr] gap-4 items-start">
     <!-- ================= 左側設定 ================= -->
     <aside class="order-2 lg:order-1 space-y-3">
       <div class="tabbar" role="tablist" aria-label="設定分頁">
@@ -260,35 +266,35 @@
     <!-- ================= 右側工作區 ================= -->
     <section class="order-1 lg:order-2 space-y-3 min-w-0">
       <div class="card p-3 space-y-2">
-        <div class="flex flex-wrap items-center gap-2">
-          <div class="seg" role="group" aria-label="操作模式">
+        <div class="toolbar-row">
+          <div class="seg shrink-0" role="group" aria-label="操作模式">
             <button data-mode="arrange" aria-pressed="true">🪑 排座位</button>
             <button data-mode="layout" aria-pressed="false">🧱 編輯格局</button>
           </div>
-          <button id="btnRandom" class="btn btn-primary">🎲 隨機分配</button>
-          <button id="btnUndo" class="btn btn-plain" disabled title="復原上一步（Ctrl+Z）">↶ 復原</button>
-          <button id="btnClearSeats" class="btn btn-danger">清除安排</button>
-          <div class="flex items-center gap-2 ml-auto">
+          <button id="btnRandom" class="btn btn-primary shrink-0">🎲 隨機分配</button>
+          <button id="btnUndo" class="btn btn-plain shrink-0" disabled title="復原上一步（Ctrl+Z）">↶ 復原</button>
+          <button id="btnClearSeats" class="btn btn-danger shrink-0">清除安排</button>
+          <div class="flex items-center gap-1.5 ml-auto shrink-0">
             <div class="seg" role="group" aria-label="視角">
               <button data-view="student" aria-pressed="true">學生視角</button>
               <button data-view="teacher" aria-pressed="false">教師視角</button>
             </div>
             <div class="relative">
               <button id="btnDownloadMenu" class="btn btn-plain" aria-haspopup="true" aria-expanded="false">⬇ 下載</button>
-              <div id="downloadMenu" class="hidden absolute right-0 mt-1 w-44 card p-1 z-30">
-                <button data-png="student" class="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-100 text-sm font-semibold">學生視角 PNG</button>
-                <button data-png="teacher" class="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-100 text-sm font-semibold">教師視角 PNG</button>
+              <div id="downloadMenu" class="hidden absolute right-0 mt-1 w-56 card p-1 z-30 shadow-lg">
+                <button data-export="pdf" class="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-100 text-sm font-semibold">📄 下載 PDF（學生＋教師雙視角）</button>
+                <button data-export="jpg" class="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-100 text-sm font-semibold">🖼 下載 JPG（學生＋教師雙視角）</button>
               </div>
             </div>
             <button id="btnFullscreen" class="btn btn-plain" title="全螢幕投影座位表">🖥 投影</button>
           </div>
         </div>
-        <div id="randomOptsBar" class="pt-2 border-t border-slate-100 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm">
-          <label class="inline-flex items-center gap-1.5 font-bold text-slate-700 cursor-pointer select-none">
+        <div id="randomOptsBar" class="pt-2 border-t border-slate-100 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs">
+          <label class="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-slate-700 cursor-pointer select-none">
             <input id="chkAvoidHistory" type="checkbox" class="w-4 h-4 accent-indigo-600 rounded">
-            <span>隨機參考前幾次座位（不重複／不左右前後對調）</span>
+            <span>參考前幾次座位（不重複・左右前後中間對調）</span>
           </label>
-          <span id="randomOptsHint" class="text-xs text-slate-400">勾選後會避開先前的相同座位、左右前後相鄰與對調，追求最大隨機分散</span>
+          <span id="randomOptsHint" class="text-xs text-slate-400">避開舊座位與原鄰居，並進行左右、前後、中間跨區隨機對調</span>
           <div id="randomOptsControls" class="hidden flex-wrap items-center gap-2 text-xs">
             <select id="selRecentCount" class="field !w-auto !py-1 !px-2 text-xs font-semibold">
               <option value="1">最近 1 次紀錄</option>
@@ -302,7 +308,7 @@
               <input id="chkIncludeCurrent" type="checkbox" class="w-3.5 h-3.5 accent-indigo-600 rounded">
               <span>含目前座位</span>
             </label>
-            <button id="btnRandomOpts" type="button" class="btn btn-soft btn-sm">⚙ 細項／選紀錄</button>
+            <button id="btnRandomOpts" type="button" class="btn btn-soft btn-sm">⚙ 細項</button>
             <span id="randomRefSummary" class="text-xs text-indigo-700 font-semibold"></span>
           </div>
         </div>
@@ -376,22 +382,22 @@
 
       <label class="flex items-center gap-2 p-3 rounded-xl border border-indigo-200 bg-indigo-50/70 cursor-pointer select-none">
         <input id="modalAvoidHistory" type="checkbox" class="w-4 h-4 accent-indigo-600 rounded">
-        <span class="font-bold text-indigo-950 text-sm">啟用「參考前幾次座位」最大隨機分散</span>
+        <span class="font-bold text-indigo-950 text-sm">啟用「參考前幾次座位」不重複與左右前後中間對調</span>
       </label>
 
       <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2 text-sm">
-        <div class="font-bold text-slate-800">避開規則</div>
+        <div class="font-bold text-slate-800">避開與對調規則</div>
         <label class="flex items-start gap-2 cursor-pointer select-none">
           <input id="optAvoidSameSeat" type="checkbox" class="mt-0.5 w-4 h-4 accent-indigo-600 rounded">
-          <span><b>避開相同座位</b><span class="block text-xs text-slate-500">不重複坐回參考座位表中的同一個位置</span></span>
+          <span><b>不重複坐回原座位</b><span class="block text-xs text-slate-500">避開參考座位表中已坐過的位置</span></span>
         </label>
         <label class="flex items-start gap-2 cursor-pointer select-none">
           <input id="optAvoidAdjacent" type="checkbox" class="mt-0.5 w-4 h-4 accent-indigo-600 rounded">
-          <span><b>避開左右／前後相鄰與對調</b><span class="block text-xs text-slate-500">不與先前坐左、右、前、後的同學再度相鄰，並禁止相鄰兩人僅左右或前後對調</span></span>
+          <span><b>不重複原相鄰同學</b><span class="block text-xs text-slate-500">避開與前幾次左右／前後相鄰的同學再度相鄰，也避免只和原鄰居互換位置</span></span>
         </label>
         <label class="flex items-start gap-2 cursor-pointer select-none">
           <input id="optAvoidNearArea" type="checkbox" class="mt-0.5 w-4 h-4 accent-indigo-600 rounded">
-          <span><b>拉開座位區域距離</b><span class="block text-xs text-slate-500">避免只位移一格，或一直留在同一排／同一行／相近區域</span></span>
+          <span><b>左右／前後／中間跨區對調</b><span class="block text-xs text-slate-500">將前／中／後排與左／中／右區的學生隨機輪調至不同區域，避免每次都坐相似位置</span></span>
         </label>
       </div>
 
@@ -794,6 +800,13 @@
       return { refs, historyIdsUsed };
     }
 
+    const zone3 = (i, n) => {
+      if (n <= 1) return 0;
+      if (n === 2) return i;
+      const edge = Math.floor((n + 1) / 3);
+      return i < edge ? 0 : i >= n - edge ? 2 : 1;
+    };
+
     function evaluateAssignmentMetrics(C, finalSeats, refs, resolveKey) {
       const curPos = new Map();
       const curGrid = new Map();
@@ -823,8 +836,9 @@
       const shiftOne = new Set();
       const sameAdj = new Set();
       const directSwap = new Set();
+      let crossZonePct = null;
 
-      refs.forEach(ref => {
+      refs.forEach((ref, idx) => {
         const refPos = new Map();
         const refGrid = new Map();
         for (let r = 0; r < ref.rows; r++) {
@@ -836,12 +850,19 @@
             refGrid.set(`${r},${c}`, k);
           }
         }
+        let crossTotal = 0, crossMoved = 0;
         refPos.forEach((rp, k) => {
           const cp = curPos.get(k);
           if (cp && !lockedSet.has(k)) {
             const dist = Math.abs(cp.r - rp.r) + Math.abs(cp.c - rp.c);
             if (dist === 0) sameSeat.add(k);
             else if (dist === 1) shiftOne.add(k);
+            if (idx === 0) {
+              crossTotal++;
+              if (zone3(cp.r, C.rows) !== zone3(rp.r, ref.rows) || zone3(cp.c, C.cols) !== zone3(rp.c, ref.cols)) {
+                crossMoved++;
+              }
+            }
           }
           [[0, 1], [1, 0]].forEach(([dr, dc]) => {
             const k2 = refGrid.get(`${rp.r + dr},${rp.c + dc}`);
@@ -859,8 +880,9 @@
             }
           }
         });
+        if (idx === 0 && crossTotal > 0) crossZonePct = Math.round((crossMoved / crossTotal) * 100);
       });
-      return { sameSeat: sameSeat.size, directSwap: directSwap.size, sameAdj: sameAdj.size, shiftOne: shiftOne.size };
+      return { sameSeat: sameSeat.size, directSwap: directSwap.size, sameAdj: sameAdj.size, shiftOne: shiftOne.size, crossZonePct };
     }
 
     function optimizeRandomAssignment(C, freeCoords, movableStudents, lockedCoords, refs, opts) {
@@ -902,6 +924,8 @@
       const W_ADJ_PAIR = 450;
       const W_SELF_SHIFT1 = 350;
       const W_NEAR_DIST2 = 75;
+      const W_SAME_RZONE = 65;
+      const W_SAME_CZONE = 65;
       const W_SAME_ROW = 45;
       const W_SAME_COL = 30;
       const W_DIAG_PAIR = 20;
@@ -953,6 +977,8 @@
         posMap.forEach((p0, u) => {
           if (u >= N) return;
           const base = u * K;
+          const rz0 = zone3(p0.r, ref.rows);
+          const cz0 = zone3(p0.c, ref.cols);
           for (let s = 0; s < K; s++) {
             const { r, c } = freeCoords[s];
             const dist = Math.abs(r - p0.r) + Math.abs(c - p0.c);
@@ -961,6 +987,8 @@
             if ((opts.avoidAdjacent || opts.avoidNearArea) && dist === 1) add += W_SELF_SHIFT1 * w;
             if (opts.avoidNearArea) {
               if (dist === 2) add += W_NEAR_DIST2 * w;
+              if (zone3(r, C.rows) === rz0) add += W_SAME_RZONE * w;
+              if (zone3(c, C.cols) === cz0) add += W_SAME_CZONE * w;
               if (r === p0.r && dist > 0) add += W_SAME_ROW * w;
               if (c === p0.c && dist > 0) add += W_SAME_COL * w;
             }
@@ -1169,7 +1197,7 @@
            <div class="mt-3 rounded-xl bg-indigo-50/70 border border-indigo-200 p-3 space-y-1.5">
              <label class="flex items-center gap-2 font-bold text-indigo-950 cursor-pointer select-none">
                <input id="dlgAvoidHistory" type="checkbox" class="w-4 h-4 accent-indigo-600 rounded" ${opts.enabled ? 'checked' : ''}>
-               <span>參考前幾次座位（不重複／不左右前後對調）</span>
+               <span>參考前幾次座位（不重複・左右前後中間對調）</span>
              </label>
              <div id="dlgRefInfo" class="flex flex-wrap items-center justify-between gap-2 text-xs text-indigo-800 ${opts.enabled ? '' : 'hidden'}">
                <span id="dlgRefSummary">${buildDlgSummary()}</span>
@@ -1249,9 +1277,12 @@
         if (opts.avoidSameSeat) parts.push(`${metrics.sameSeat} 重複座`);
         if (opts.avoidAdjacent) {
           parts.push(`${metrics.sameAdj} 相鄰重複`);
-          parts.push(`${metrics.directSwap} 對調`);
+          parts.push(`${metrics.directSwap} 原鄰互調`);
         }
-        toast(`🎲 已隨機分配 ${placedCount} 位（參考 ${refs.length} 份：${parts.join('、')}${lockedKeys.size ? `；固定 ${lockedKeys.size} 位未動` : ''}）`, { ms: 4200 });
+        if (opts.avoidNearArea && metrics.crossZonePct !== null) {
+          parts.push(`跨區對調 ${metrics.crossZonePct}%`);
+        }
+        toast(`🎲 已隨機分配 ${placedCount} 位（參考 ${refs.length} 份：${parts.join('、')}${lockedKeys.size ? `；固定 ${lockedKeys.size} 位未動` : ''}）`, { ms: 4400 });
       } else if (opts.enabled) {
         toast(`🎲 已隨機分配 ${placedCount} 位（尚無可參考的先前座位紀錄）`, { ms: 3200 });
       } else {
@@ -1758,7 +1789,7 @@
       box.innerHTML = C.history.map(h => `<div class="rounded-xl border ${h.name === C.currentRecordName ? 'border-indigo-300 bg-indigo-50' : 'border-slate-200'} p-2.5">
           <div class="flex items-center justify-between gap-2"><div class="flex items-center gap-1.5 min-w-0"><b class="truncate">${escapeHTML(h.name)}</b>${usedIds.has(h.id) ? '<span class="px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700 text-[11px] font-bold whitespace-nowrap">隨機參考</span>' : ''}</div><span class="text-xs text-slate-500 whitespace-nowrap">${escapeHTML(new Date(h.createdAt).toLocaleDateString('zh-TW'))}</span></div>
           <div class="text-xs text-slate-500">${h.rows}×${h.cols}｜已安排 ${h.assignedCount} / ${h.assignableCount}</div>
-          <div class="flex gap-1.5 mt-1.5"><button class="btn btn-soft btn-sm" data-hload="${escapeHTML(h.id)}">讀取</button><button class="btn btn-plain btn-sm" data-hpng="${escapeHTML(h.id)}">下載圖檔</button><button class="btn btn-danger btn-sm ml-auto" data-hdel="${escapeHTML(h.id)}">刪除</button></div>
+          <div class="flex gap-1.5 mt-1.5"><button class="btn btn-soft btn-sm" data-hload="${escapeHTML(h.id)}">讀取</button><button class="btn btn-plain btn-sm" data-hpdf="${escapeHTML(h.id)}">下載 PDF</button><button class="btn btn-plain btn-sm" data-hjpg="${escapeHTML(h.id)}">下載 JPG</button><button class="btn btn-danger btn-sm ml-auto" data-hdel="${escapeHTML(h.id)}">刪除</button></div>
         </div>`).join('');
     }
 
@@ -2004,9 +2035,10 @@
       toast(`已清除 ${s.student.name} 的標籤`);
     });
 
-    // ===================== 下載 PNG =====================
+    // ===================== 下載雙視角 PDF / JPG =====================
     function drawToCanvas(C, view, title) {
       const scale = 3, pad = 40, cellW = 150, cellH = 82, gap = 14;
+      const fontFamily = '"Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif';
       const { rows, cols } = C;
       const width = pad * 2 + cols * cellW + (cols - 1) * gap;
       const headerH = 150, boardH = 30, boardGap = 20, contentY = headerH + 8;
@@ -2021,16 +2053,16 @@
       ctx.scale(scale, scale);
       ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, width, height);
       ctx.fillStyle = '#111827';
-      ctx.font = 'bold 22px "Noto Sans TC", sans-serif';
+      ctx.font = `bold 22px ${fontFamily}`;
       ctx.fillText(title || '教室座位表', pad, pad + 22);
-      ctx.font = '16px "Noto Sans TC", sans-serif';
+      ctx.font = `16px ${fontFamily}`;
       ctx.fillText(`班級：${C.className || C.name}`, pad, pad + 50);
       ctx.fillText(`教室：${C.roomName || '（未設定）'}`, pad, pad + 76);
       ctx.fillText(`視角：${teacher ? '教師視角' : '學生視角'}　日期：${new Date().toLocaleDateString('zh-TW')}`, pad, pad + 104);
       const drawBoard = () => {
         ctx.fillStyle = '#f3f4f6'; ctx.fillRect(pad, boardY, width - pad * 2, boardH);
         ctx.strokeStyle = '#111827'; ctx.lineWidth = 1.5; ctx.strokeRect(pad, boardY, width - pad * 2, boardH);
-        ctx.fillStyle = '#111827'; ctx.font = '14px "Noto Sans TC", sans-serif';
+        ctx.fillStyle = '#111827'; ctx.font = `14px ${fontFamily}`;
         const t = '講台 / 黑板'; ctx.fillText(t, (width - ctx.measureText(t).width) / 2, boardY + 20);
       };
       drawBoard();
@@ -2040,15 +2072,15 @@
         const s = C.seats[r][c];
         const x = pad + ci * (cellW + gap), y = startY + ri * (cellH + gap);
         roundRect(ctx, x, y, cellW, cellH, 12, s.blocked ? '#f3f4f6' : '#fff', s.blocked ? '#9ca3af' : s.student ? '#111827' : '#9ca3af');
-        ctx.fillStyle = '#4b5563'; ctx.font = '12px "Noto Sans TC", sans-serif';
+        ctx.fillStyle = '#4b5563'; ctx.font = `12px ${fontFamily}`;
         ctx.fillText(seatCode(r, c), x + 10, y + 18);
         if (s.student) {
-          ctx.font = 'bold 13px "Noto Sans TC", sans-serif'; ctx.fillStyle = '#111827';
+          ctx.font = `bold 13px ${fontFamily}`; ctx.fillStyle = '#111827';
           clampText(ctx, s.student.number ? `座號 ${s.student.number}` : '', x + 10, y + 42, cellW - 78);
           const note = noteOf(C, s.student);
-          if (note) { ctx.font = 'bold 11px "Noto Sans TC", sans-serif'; ctx.fillStyle = '#374151'; clampText(ctx, note, x + cellW - 68, y + 42, 58); }
+          if (note) { ctx.font = `bold 11px ${fontFamily}`; ctx.fillStyle = '#374151'; clampText(ctx, note, x + cellW - 68, y + 42, 58); }
         }
-        ctx.font = 'bold 17px "Noto Sans TC", sans-serif'; ctx.fillStyle = s.blocked || !s.student ? '#9ca3af' : '#000';
+        ctx.font = `bold 17px ${fontFamily}`; ctx.fillStyle = s.blocked || !s.student ? '#9ca3af' : '#000';
         clampText(ctx, s.blocked ? '空位' : s.student ? s.student.name : '', x + 10, y + 66, cellW - 20);
       }));
       return canvas;
@@ -2065,13 +2097,111 @@
       ctx.fillText(t, x, y);
     }
     function download(name, content, type) {
-      const url = typeof content === 'string' && content.startsWith('data:') ? content : URL.createObjectURL(new Blob([content], { type }));
+      const url = typeof content === 'string' && content.startsWith('data:') ? content : URL.createObjectURL(content instanceof Blob ? content : new Blob([content], { type }));
       const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
       if (!url.startsWith('data:')) setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
-    function downloadPNG(view, C = cls(), title) {
-      const canvas = drawToCanvas(C, view, title);
-      download(`${safeName(C.className || C.name)}-${title ? safeName(title) + '-' : ''}${view === 'teacher' ? '教師視角' : '學生視角'}.png`, canvas.toDataURL('image/png'));
+    function exportBaseName(C, title) {
+      return `${safeName(C.className || C.name)}${title ? '-' + safeName(title) : ''}`;
+    }
+    function dataUrlToBytes(dataUrl) {
+      const b64 = dataUrl.split(',')[1] || '';
+      const bin = atob(b64);
+      const out = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+      return out;
+    }
+    // 離線純 JS PDF 備援（將多張 JPEG 頁面打包為多頁 A4 PDF）
+    function buildJpegPagesPdf(pages) {
+      const enc = new TextEncoder();
+      const chunks = [];
+      const offsets = [0];
+      let len = 0;
+      const pushBytes = u8 => { chunks.push(u8); len += u8.length; };
+      const pushStr = s => pushBytes(enc.encode(s));
+      pushBytes(new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x34, 0x0a, 0x25, 0xe2, 0xe3, 0xcf, 0xd3, 0x0a]));
+
+      const kids = pages.map((_, i) => `${3 + i * 3} 0 R`).join(' ');
+      const addObj = (id, bodyFn) => {
+        offsets[id] = len;
+        pushStr(`${id} 0 obj\n`);
+        bodyFn();
+        pushStr('\nendobj\n');
+      };
+      addObj(1, () => pushStr('<< /Type /Catalog /Pages 2 0 R >>'));
+      addObj(2, () => pushStr(`<< /Type /Pages /Count ${pages.length} /Kids [${kids}] >>`));
+
+      pages.forEach((p, i) => {
+        const pageId = 3 + i * 3, contentId = pageId + 1, imgId = pageId + 2;
+        const landscape = p.wPx >= p.hPx;
+        const pw = landscape ? 841.89 : 595.28;
+        const ph = landscape ? 595.28 : 841.89;
+        const margin = 28;
+        const ratio = Math.min((pw - margin * 2) / p.wPx, (ph - margin * 2) / p.hPx);
+        const dw = p.wPx * ratio, dh = p.hPx * ratio;
+        const dx = (pw - dw) / 2, dy = (ph - dh) / 2;
+        const stream = `q\n${dw.toFixed(2)} 0 0 ${dh.toFixed(2)} ${dx.toFixed(2)} ${dy.toFixed(2)} cm\n/Im0 Do\nQ\n`;
+
+        addObj(pageId, () => pushStr(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pw.toFixed(2)} ${ph.toFixed(2)}] /Resources << /XObject << /Im0 ${imgId} 0 R >> >> /Contents ${contentId} 0 R >>`));
+        addObj(contentId, () => pushStr(`<< /Length ${stream.length} >>\nstream\n${stream}endstream`));
+        addObj(imgId, () => {
+          pushStr(`<< /Type /XObject /Subtype /Image /Width ${p.wPx} /Height ${p.hPx} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${p.bytes.length} >>\nstream\n`);
+          pushBytes(p.bytes);
+          pushStr('\nendstream');
+        });
+      });
+
+      const xrefOffset = len;
+      const totalObjs = 2 + pages.length * 3;
+      pushStr(`xref\n0 ${totalObjs + 1}\n0000000000 65535 f \n`);
+      for (let id = 1; id <= totalObjs; id++) {
+        pushStr(`${String(offsets[id]).padStart(10, '0')} 00000 n \n`);
+      }
+      pushStr(`trailer\n<< /Size ${totalObjs + 1} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF\n`);
+      return new Blob(chunks, { type: 'application/pdf' });
+    }
+
+    function downloadDualJPG(C = cls(), title) {
+      const base = exportBaseName(C, title);
+      const stuJpg = drawToCanvas(C, 'student', title).toDataURL('image/jpeg', 0.95);
+      const teaJpg = drawToCanvas(C, 'teacher', title).toDataURL('image/jpeg', 0.95);
+      download(`${base}-學生視角.jpg`, stuJpg, 'image/jpeg');
+      setTimeout(() => download(`${base}-教師視角.jpg`, teaJpg, 'image/jpeg'), 260);
+      toast('已下載學生視角與教師視角 JPG（共 2 張）');
+    }
+
+    function downloadDualPDF(C = cls(), title) {
+      const base = exportBaseName(C, title);
+      const cStu = drawToCanvas(C, 'student', title);
+      const cTea = drawToCanvas(C, 'teacher', title);
+      const stuJpg = cStu.toDataURL('image/jpeg', 0.95);
+      const teaJpg = cTea.toDataURL('image/jpeg', 0.95);
+      const jsPDFCtor = window.jspdf?.jsPDF;
+      if (jsPDFCtor) {
+        const orient = cStu.width >= cStu.height ? 'l' : 'p';
+        const pdf = new jsPDFCtor({ orientation: orient, unit: 'mm', format: 'a4' });
+        const pw = pdf.internal.pageSize.getWidth();
+        const ph = pdf.internal.pageSize.getHeight();
+        const margin = 10;
+        [
+          { img: stuJpg, canvas: cStu },
+          { img: teaJpg, canvas: cTea },
+        ].forEach((item, idx) => {
+          if (idx > 0) pdf.addPage('a4', orient);
+          const ratio = Math.min((pw - margin * 2) / item.canvas.width, (ph - margin * 2) / item.canvas.height);
+          const dw = item.canvas.width * ratio;
+          const dh = item.canvas.height * ratio;
+          pdf.addImage(item.img, 'JPEG', (pw - dw) / 2, (ph - dh) / 2, dw, dh);
+        });
+        pdf.save(`${base}-雙視角座位表.pdf`);
+      } else {
+        const blob = buildJpegPagesPdf([
+          { bytes: dataUrlToBytes(stuJpg), wPx: cStu.width, hPx: cStu.height },
+          { bytes: dataUrlToBytes(teaJpg), wPx: cTea.width, hPx: cTea.height },
+        ]);
+        download(`${base}-雙視角座位表.pdf`, blob, 'application/pdf');
+      }
+      toast('已下載雙視角 PDF（第 1 頁學生視角、第 2 頁教師視角）');
     }
 
     // ===================== 儲存層（IndexedDB＋localStorage 鏡像＋資料夾正本） =====================
@@ -2794,7 +2924,10 @@
       e.currentTarget.setAttribute('aria-expanded', String(open));
     });
     document.addEventListener('click', () => { $('#downloadMenu').classList.add('hidden'); $('#btnDownloadMenu').setAttribute('aria-expanded', 'false'); });
-    $$('[data-png]').forEach(b => b.addEventListener('click', () => downloadPNG(b.dataset.png)));
+    $$('[data-export]').forEach(b => b.addEventListener('click', () => {
+      if (b.dataset.export === 'pdf') downloadDualPDF();
+      else if (b.dataset.export === 'jpg') downloadDualJPG();
+    }));
     $('#btnFullscreen').addEventListener('click', () => {
       const el = $('#boardCard');
       if (document.fullscreenElement) document.exitFullscreen();
@@ -2869,10 +3002,11 @@
       const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.hload) loadHistory(b.dataset.hload);
       else if (b.dataset.hdel) deleteHistory(b.dataset.hdel);
-      else if (b.dataset.hpng) {
-        const C = cls(); const h = C.history.find(x => x.id === b.dataset.hpng); if (!h) return;
+      else if (b.dataset.hpdf || b.dataset.hjpg) {
+        const C = cls(); const h = C.history.find(x => x.id === (b.dataset.hpdf || b.dataset.hjpg)); if (!h) return;
         const R = normalizeClass({ ...h, name: C.name, students: [...C.students, ...h.students] });
-        downloadPNG(state.ui.view, R, h.name);
+        if (b.dataset.hpdf) downloadDualPDF(R, h.name);
+        else downloadDualJPG(R, h.name);
       }
     });
 
