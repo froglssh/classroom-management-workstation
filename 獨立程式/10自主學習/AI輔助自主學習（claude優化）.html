@@ -462,8 +462,13 @@
       <div class="hint">金鑰只儲存在這台電腦的瀏覽器，不會寫進資料夾或備份檔。學生建議留空、用外部模式即可。</div>
       <input type="password" id="aiApiKey" placeholder="貼上 API Key" autocomplete="off">
       <p class="hint" style="margin:6px 0 0">沒有金鑰？<a id="aiKeyLink" href="https://platform.openai.com/api-keys" target="_blank" rel="noopener">前往申請 API 金鑰 →</a></p>
-      <label class="field" for="aiModel">模型名稱（選填）</label>
-      <input type="text" id="aiModel" placeholder="留空使用預設">
+      <label class="field" for="aiModel">模型名稱（按查詢自動推薦，或下拉／自行輸入）</label>
+      <div style="display:flex;gap:8px;align-items:center">
+        <input type="text" id="aiModel" list="aiModelList" placeholder="請按「查詢官網模型」自動推薦，或自行輸入" style="flex:1">
+        <button type="button" class="btn sm" id="aiQueryBtn" data-action="ai-query" style="white-space:nowrap">🔍 查詢官網模型</button>
+      </div>
+      <datalist id="aiModelList"></datalist>
+      <div class="hint" id="aiModelStatus" style="margin-top:6px"></div>
       <div class="actions"><button type="button" class="btn sub sm" data-action="ai-clearkey">清除金鑰</button></div>
     </div>
 
@@ -1802,18 +1807,22 @@ function sampleFile(ext) {
    AI
    ========================================================= */
 const AI_INFO = {
-  chatgpt: { site: 'https://chatgpt.com/', key: 'https://platform.openai.com/api-keys', keyLabel: '前往 OpenAI 申請 API 金鑰 →', models: ['gpt-5-mini', 'gpt-4.1-mini', 'gpt-4o-mini'] },
-  claude: { site: 'https://claude.ai/new', key: 'https://console.anthropic.com/settings/keys', keyLabel: '前往 Anthropic Console 申請 API 金鑰 →', models: ['claude-sonnet-5-5', 'claude-haiku-5-5'] },
-  gemini: { site: 'https://gemini.google.com/app', key: 'https://aistudio.google.com/apikey', keyLabel: '前往 Google AI Studio 申請 API 金鑰 →', models: ['gemini-2.5-flash', 'gemini-flash-latest', 'gemini-2.0-flash'] }
+  chatgpt: { site: 'https://chatgpt.com/', key: 'https://platform.openai.com/api-keys', keyLabel: '前往 OpenAI 申請 API 金鑰 →' },
+  claude: { site: 'https://claude.ai/new', key: 'https://console.anthropic.com/settings/keys', keyLabel: '前往 Anthropic Console 申請 API 金鑰 →' },
+  gemini: { site: 'https://gemini.google.com/app', key: 'https://aistudio.google.com/apikey', keyLabel: '前往 Google AI Studio 申請 API 金鑰 →' }
 };
 const AI_NAMES = { chatgpt: 'ChatGPT', claude: 'Claude', gemini: 'Gemini' };
+const aiModelCache = {};
 let aiCfg = { provider: 'chatgpt', key: '', model: '' };
 function loadAiConfig() {
   try { const c = JSON.parse(localStorage.getItem(AI_KEY) || '{}'); aiCfg = { provider: AI_INFO[c.provider] ? c.provider : 'chatgpt', key: str(c.key), model: str(c.model) }; } catch {}
   setRadio('aiprov', aiCfg.provider); $('aiApiKey').value = aiCfg.key; $('aiModel').value = aiCfg.model; updateAiPill();
 }
 function saveAiConfig() {
-  aiCfg = { provider: getRadio('aiprov') || 'chatgpt', key: $('aiApiKey').value.trim(), model: $('aiModel').value.trim() };
+  const prevProv = aiCfg.provider;
+  const newProv = getRadio('aiprov') || 'chatgpt';
+  aiCfg = { provider: newProv, key: $('aiApiKey').value.trim(), model: prevProv !== newProv ? (aiModelCache[newProv]?.[0]?.id || '') : $('aiModel').value.trim() };
+  if (prevProv !== newProv) $('aiModel').value = aiCfg.model;
   try { localStorage.setItem(AI_KEY, JSON.stringify(aiCfg)); } catch {}
   updateAiPill();
 }
@@ -1822,7 +1831,119 @@ function updateAiPill() {
   pill.textContent = has ? '即時模式' : '外部模式'; pill.className = 'pill' + (has ? ' on' : '');
   const info = AI_INFO[aiCfg.provider];
   $('aiKeyLink').href = info.key; $('aiKeyLink').textContent = info.keyLabel;
-  $('aiModel').placeholder = '留空使用預設：' + info.models[0];
+  $('aiModel').placeholder = '請按「查詢官網模型」自動推薦，或自行輸入';
+  renderAiModelDatalist(aiCfg.provider);
+  const st = $('aiModelStatus');
+  if (st) {
+    st.style.color = '';
+    if (aiModelCache[aiCfg.provider]?.length) st.textContent = `已查詢 ${aiModelCache[aiCfg.provider].length} 個文字模型，推薦：${aiModelCache[aiCfg.provider][0].id}`;
+    else if (aiCfg.model) st.textContent = `目前設定模型：${aiCfg.model}`;
+    else st.textContent = has ? '已設定金鑰，可按「🔍 查詢官網模型」自動推薦（留空時執行也會自動查詢）。' : '外部模式免填模型；若改用即時模式，貼上金鑰後按「🔍 查詢官網模型」即可。';
+  }
+}
+function parseAiVer(prov, id) {
+  let m;
+  if (prov === 'chatgpt') {
+    m = /(?:gpt-|chatgpt-|o)(\d+)(?:\.(\d+))?/i.exec(id);
+    if (m) return { major: +m[1] || 0, minor: +m[2] || 0, has4o: /4o\b/i.test(id) ? 1 : 0 };
+  } else if (prov === 'gemini') {
+    m = /gemini-(\d+)(?:\.(\d+))?/i.exec(id);
+    if (m) return { major: +m[1] || 0, minor: +m[2] || 0, has4o: 0 };
+  } else if (prov === 'claude') {
+    m = /claude-(?:sonnet|haiku|opus)-(\d+)(?:[.-](\d{1,2})(?![0-9]))?/i.exec(id) || /claude-(\d+)(?:[.-](\d{1,2})(?![0-9]))?-/i.exec(id);
+    if (m) return { major: +m[1] || 0, minor: +m[2] || 0, has4o: 0 };
+  }
+  return { major: 0, minor: 0, has4o: 0 };
+}
+function rankAiModels(prov, list) {
+  const scored = list.map(m => {
+    const id = String(m.id || '').toLowerCase();
+    const isDated = /(?:^|-)(?:20\d{6}|20\d{2}-\d{2}-\d{2})(?:-|$)/.test(id);
+    const isPreview = /(?:^|-)(?:preview|exp|experimental|beta|alpha|test|dev)(?:-|$)/i.test(id);
+    const isPinned = /-\d{3}$/.test(id);
+    const isLatest = /-latest$/i.test(id);
+    const v = parseAiVer(prov, id);
+    const ver = v.major * 45 + v.minor * 4 + v.has4o * 2;
+    let tier = 100, tierLabel = '';
+    if (prov === 'chatgpt') {
+      if (/^(?:gpt|chatgpt)-.*-mini\b/.test(id)) { tier = 500; tierLabel = '平衡推薦'; }
+      else if (/^o\d+-mini\b/.test(id)) { tier = 440; tierLabel = '推理輕量'; }
+      else if (/-nano\b/.test(id)) { tier = 400; tierLabel = '最省快速'; }
+      else if (/^(?:gpt|chatgpt)-/.test(id) && !/-(?:pro|nano|mini)\b/.test(id)) { tier = 340; tierLabel = '標準旗艦'; }
+      else if (/^o\d+/.test(id) && !/-pro\b/.test(id)) { tier = 260; tierLabel = '深度推理'; }
+      else if (/-pro\b/.test(id)) { tier = 190; tierLabel = '高階旗艦'; }
+    } else if (prov === 'gemini') {
+      if (/flash/.test(id) && !/flash-lite|flash-8b|flash-thinking/.test(id)) { tier = 500; tierLabel = '平衡推薦'; }
+      else if (/flash-lite|flash-8b/.test(id)) { tier = 420; tierLabel = '最省快速'; }
+      else if (/\bpro\b|-pro-|-pro$/.test(id)) { tier = 320; tierLabel = '高階旗艦'; }
+      else if (/flash-thinking/.test(id)) { tier = 260; tierLabel = '深度思考'; }
+    } else if (prov === 'claude') {
+      if (/sonnet/.test(id)) { tier = 500; tierLabel = '平衡推薦'; }
+      else if (/haiku/.test(id)) { tier = 410; tierLabel = '最省快速'; }
+      else if (/opus/.test(id)) { tier = 300; tierLabel = '高階旗艦'; }
+    }
+    const stab = (isPreview ? -25 : 0) + (isDated ? -12 : 0) + (isPinned ? -10 : 0) + (isLatest ? -8 : 0);
+    const dm = /(20\d{2})-?(\d{2})-?(\d{2})/.exec(id);
+    return { ...m, _score: tier + ver + stab, _dateNum: dm ? +(dm[1] + dm[2] + dm[3]) : 0, tierLabel };
+  });
+  scored.sort((a, b) => b._score - a._score || b._dateNum - a._dateNum || (b.created || 0) - (a.created || 0) || a.id.localeCompare(b.id));
+  if (scored.length) scored[0].recommended = true;
+  return scored;
+}
+async function fetchOfficialAiModels(prov, key) {
+  if (!key) throw new Error('請先貼上 API Key');
+  const endpoints = { gemini: 'https://generativelanguage.googleapis.com/v1beta/', chatgpt: 'https://api.openai.com/v1/', claude: 'https://api.anthropic.com/v1/' };
+  const headers = prov === 'chatgpt' ? { Authorization: 'Bearer ' + key }
+    : prov === 'gemini' ? { 'x-goog-api-key': key }
+      : { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' };
+  const found = new Map(), seen = new Set();
+  let cursor = '';
+  do {
+    if (seen.has(cursor)) throw new Error('模型清單分頁重複，請重新查詢');
+    seen.add(cursor);
+    const qs = prov === 'gemini' ? `?pageSize=1000${cursor ? '&pageToken=' + encodeURIComponent(cursor) : ''}`
+      : prov === 'claude' ? `?limit=1000${cursor ? '&after_id=' + encodeURIComponent(cursor) : ''}` : '';
+    const r = await fetch(endpoints[prov] + 'models' + qs, { method: 'GET', headers, credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store' });
+    if (!r.ok) { let t = ''; try { t = await r.text(); } catch {} throw new Error(`HTTP ${r.status}：${t.slice(0, 160) || '無法查詢模型清單，請確認金鑰或網路'}`); }
+    const d = await r.json();
+    for (const m of (d.models || d.data || [])) {
+      const id = m.id || (m.name && String(m.name).replace(/^models\//, ''));
+      if (!id) continue;
+      if (prov === 'gemini' && (!(m.supportedGenerationMethods || []).includes('generateContent') || /embedding|imagen|veo|aqa|tts|robotics|computer-use|deep-research|native-audio|\blive\b/i.test(id))) continue;
+      if (prov === 'chatgpt' && (!/^(gpt-|chatgpt-|o[1-9]|ft:)/i.test(id) || /audio|image|transcrib|realtime|instruct|tts|embedding|whisper|dall-e|moderation|search|codex|sora|deep-research/i.test(id))) continue;
+      if (prov === 'claude' && !/^claude-/i.test(id)) continue;
+      found.set(id, { id, name: m.displayName || m.display_name || id, created: m.created || 0 });
+    }
+    cursor = d.nextPageToken || (d.has_more ? d.last_id : '');
+  } while (cursor);
+  if (!found.size) throw new Error('此金鑰目前沒有可用的文字生成模型');
+  return rankAiModels(prov, [...found.values()]);
+}
+function renderAiModelDatalist(prov) {
+  const dl = $('aiModelList'); if (!dl) return;
+  const list = aiModelCache[prov] || [];
+  dl.innerHTML = list.map(m => `<option value="${esc(m.id)}" label="${esc((m.recommended ? '⭐ CP值最佳推薦｜' : '') + (m.tierLabel ? m.tierLabel + '｜' : '') + m.name)}">`).join('');
+}
+async function queryAiModels() {
+  const prov = aiCfg.provider, key = $('aiApiKey').value.trim(), btn = $('aiQueryBtn'), st = $('aiModelStatus');
+  if (!key) { st.style.color = '#dc2626'; st.textContent = '⚠ 請先貼上 API Key 再按「查詢官網模型」。'; $('aiApiKey').focus(); return; }
+  btn.disabled = true; btn.textContent = '查詢中…';
+  st.style.color = '#0f766e'; st.textContent = '正在連線官方 API 查詢可用模型…';
+  try {
+    const list = await fetchOfficialAiModels(prov, key);
+    aiModelCache[prov] = list;
+    renderAiModelDatalist(prov);
+    $('aiModel').value = list[0].id;
+    saveAiConfig();
+    st.style.color = '#15803d';
+    st.textContent = `✓ 已查詢 ${list.length} 個文字模型，已自動推薦最佳 CP 值模型：${list[0].id}（可點輸入框下拉更換）`;
+    toast(`已推薦最佳模型：${list[0].id}`);
+  } catch (e) {
+    st.style.color = '#dc2626';
+    st.textContent = '✕ 查詢失敗：' + e.message;
+  } finally {
+    btn.disabled = false; btn.textContent = '🔍 查詢官網模型';
+  }
 }
 function typeLabel(p) {
   let t = TYPE_NAMES[p.radios.ptype] || '(未選)';
@@ -1944,28 +2065,37 @@ async function geminiOnce(model, prompt, key) {
   const j = await postJSON(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`, {}, { contents: [{ parts: [{ text: prompt }] }], generationConfig: { maxOutputTokens: 8192, temperature: 0.7 } });
   const cand = j.candidates && j.candidates[0];
   if (!cand) throw new Error(j.promptFeedback?.blockReason ? '內容被安全機制阻擋：' + j.promptFeedback.blockReason : 'AI 無回應');
-  let txt = (cand.content?.parts || []).map(p => p.text || '').join('');
+  let txt = (cand.content?.parts || []).filter(p => !p.thought).map(p => p.text || '').join('');
   if (!txt) throw new Error('AI 無內容回應，請重試或換模型');
   if (cand.finishReason === 'MAX_TOKENS') txt += '\n\n（⚠ 內容較長已達輸出上限，可能未完整。）';
   return txt;
 }
 async function claudeOnce(model, prompt, key) {
   const j = await postJSON('https://api.anthropic.com/v1/messages', { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' }, { model, max_tokens: 4096, messages: [{ role: 'user', content: prompt }] });
-  let txt = (j.content || []).map(b => b.text || '').join('');
+  let txt = (j.content || []).filter(b => b.type === 'text').map(b => b.text || '').join('');
   if (!txt) throw new Error('AI 無內容回應，請重試或換模型');
   if (j.stop_reason === 'max_tokens') txt += '\n\n（⚠ 內容較長已達輸出上限，可能未完整。）';
   return txt;
 }
 async function openaiOnce(model, prompt, key) {
-  const j = await postJSON('https://api.openai.com/v1/chat/completions', { authorization: 'Bearer ' + key }, { model, messages: [{ role: 'user', content: prompt }] });
-  const txt = j.choices?.[0]?.message?.content || '';
+  const j = await postJSON('https://api.openai.com/v1/responses', { authorization: 'Bearer ' + key }, { model, store: false, input: prompt });
+  const txt = j.output_text || (j.output || []).flatMap(o => o.content || []).filter(x => x.type === 'output_text').map(x => x.text || '').join('\n') || '';
   if (!txt) throw new Error('AI 無內容回應，請重試或換模型');
   return txt;
 }
-/* 統一入口：暫時性錯誤自動重試；模型不存在時自動換下一個預設模型 */
+/* 統一入口：暫時性錯誤自動重試；留空時自動連線官方 API 選取最佳模型 */
 async function callAI(prompt, key) {
   const prov = aiCfg.provider, once = { gemini: geminiOnce, claude: claudeOnce, chatgpt: openaiOnce }[prov];
-  const models = aiCfg.model ? [aiCfg.model] : AI_INFO[prov].models;
+  let models;
+  if (aiCfg.model) {
+    models = [aiCfg.model];
+  } else if (aiModelCache[prov]?.length) {
+    models = aiModelCache[prov].slice(0, 3).map(m => m.id);
+  } else {
+    const fetched = await fetchOfficialAiModels(prov, key);
+    aiModelCache[prov] = fetched;
+    models = fetched.slice(0, 3).map(m => m.id);
+  }
   const RETRY = 2, DELAYS = [1000, 2500]; let lastErr = '';
   for (const m of models) {
     for (let attempt = 0; attempt <= RETRY; attempt++) {
@@ -2144,7 +2274,8 @@ function bindEvents() {
       case 'ai-apply': aiApply(kind, el.dataset.mode); break;
       case 'ai-copy': copyText(aiText[kind] || ''); break;
       case 'ai-copyprompt': copyText(window._lastPrompt || ''); break;
-      case 'ai-clearkey': $('aiApiKey').value = ''; saveAiConfig(); toast('已清除金鑰，改用外部模式'); break;
+      case 'ai-query': queryAiModels(); break;
+      case 'ai-clearkey': $('aiApiKey').value = ''; delete aiModelCache[aiCfg.provider]; saveAiConfig(); toast('已清除金鑰，改用外部模式'); break;
       case 'websearch': { const p = cur(), q = p.meta.planName || p.meta.projectTopic; if (!q) { toast('請先填主題或計畫名稱'); return; } window.open('https://www.google.com/search?q=' + encodeURIComponent(q), '_blank', 'noopener'); break; }
       case 'print': printPlan(); break;
       case 'word': exportWord(); break;
