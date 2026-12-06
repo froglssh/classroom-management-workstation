@@ -831,6 +831,7 @@ footer.foot { text-align: center; color: var(--muted); font-size: .85rem; paddin
         <select id="provider">
           <option value="openai">OpenAI Responses API</option>
           <option value="gemini">Google Gemini API</option>
+          <option value="claude">Claude (Anthropic API)</option>
         </select>
       </div>
       <div class="field">
@@ -839,8 +840,11 @@ footer.foot { text-align: center; color: var(--muted); font-size: .85rem; paddin
       </div>
     </div>
     <div class="field">
-      <label for="model">模型</label>
-      <input id="model" type="text" list="model-suggestions" placeholder="可手動輸入模型 ID" autocomplete="off">
+      <label for="model">模型（按查詢自動推薦，或下拉／自行輸入）</label>
+      <div style="display:flex;gap:8px;align-items:center">
+        <input id="model" type="text" list="model-suggestions" placeholder="請按「查詢官網模型」自動推薦，或手動輸入模型 ID" autocomplete="off" style="flex:1">
+        <button type="button" class="btn sm" id="aiQueryBtn" data-action="ai-query" style="white-space:nowrap">🔍 查詢官網模型</button>
+      </div>
       <datalist id="model-suggestions"></datalist>
       <p class="hint" id="model-hint"></p>
     </div>
@@ -858,6 +862,7 @@ footer.foot { text-align: center; color: var(--muted); font-size: .85rem; paddin
     <div class="actions" style="margin-bottom:12px">
       <a class="btn sub sm" href="https://platform.openai.com/api-keys" target="_blank" rel="noopener noreferrer">申請 OpenAI API Key</a>
       <a class="btn sub sm" href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer">申請 Gemini API Key</a>
+      <a class="btn sub sm" href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener noreferrer">申請 Claude API Key</a>
     </div>
     <div class="actions end">
       <button type="button" class="btn icon" data-action="api-forget">清除金鑰</button>
@@ -1219,30 +1224,12 @@ const parserSources = {
   ]
 };
 
-const modelPresets = {
-  openai: {
-    default: "gpt-5.4-mini",
-    fallback: "gpt-5.4-nano",
-    options: [
-      { value: "gpt-5.4-mini", label: "gpt-5.4-mini - 快速、省額度，適合學習歷程修飾" },
-      { value: "gpt-5.4-nano", label: "gpt-5.4-nano - 最快備援，適合高需求時使用" },
-      { value: "gpt-5.4", label: "gpt-5.4 - 品質較高，速度與費用較高" },
-      { value: "gpt-5.5", label: "gpt-5.5 - 複雜推理，可能較容易遇到高需求" },
-      { value: "gpt-4.1", label: "gpt-4.1 - 舊設定相容" },
-      { value: "gpt-4.1-mini", label: "gpt-4.1-mini - 舊設定快速相容" }
-    ]
-  },
-  gemini: {
-    default: "gemini-3.5-flash",
-    fallback: "gemini-2.5-flash-lite",
-    options: [
-      { value: "gemini-3.5-flash", label: "gemini-3.5-flash - 穩定，適合一般文字任務" },
-      { value: "gemini-2.5-flash-lite", label: "gemini-2.5-flash-lite - 快速、省額度備援" },
-      { value: "gemini-2.5-flash", label: "gemini-2.5-flash - 低延遲大量任務" },
-      { value: "gemini-2.5-pro", label: "gemini-2.5-pro - 較複雜任務，速度較慢" }
-    ]
-  }
+const AI_PROVIDERS_META = {
+  openai: { name: 'OpenAI', endpoint: 'https://api.openai.com/v1/' },
+  gemini: { name: 'Gemini', endpoint: 'https://generativelanguage.googleapis.com/v1beta/' },
+  claude: { name: 'Claude', endpoint: 'https://api.anthropic.com/v1/' }
 };
+const aiModelCache = {};
 
 /* =========================================================
    常數與小工具
@@ -2338,7 +2325,7 @@ function renderAiMeta() {
   const d = cur(), a = d?.ai;
   let t = '只保留最新一次回覆。使用外部 AI 網站時，可把回覆貼到下面。';
   if (a?.text) t = a.source === 'api'
-    ? `最新回覆：${a.provider === 'gemini' ? 'Gemini' : 'OpenAI'}／${a.model}｜${PROMPT_MODES[a.mode]?.[0] || ''}｜${fmtTime(a.at)}${a.edited ? '（已手動修改）' : ''}`
+    ? `最新回覆：${AI_PROVIDERS_META[a.provider]?.name || a.provider}／${a.model}｜${PROMPT_MODES[a.mode]?.[0] || ''}｜${fmtTime(a.at)}${a.edited ? '（已手動修改）' : ''}`
     : `最新回覆：自行貼上｜${fmtTime(a.at)}`;
   $('aiMeta').textContent = t;
 }
@@ -2351,24 +2338,132 @@ async function openExternal(target) {
 }
 
 /* ---------- AI 設定（金鑰只存在瀏覽器，不進資料夾／備份） ---------- */
+function parseAiVer(provider, id) {
+  let m;
+  if (provider === 'openai') {
+    m = /(?:gpt-|chatgpt-|o)(\d+)(?:\.(\d+))?/i.exec(id);
+    if (m) return { major: +m[1] || 0, minor: +m[2] || 0, has4o: /4o\b/i.test(id) ? 1 : 0 };
+  } else if (provider === 'gemini') {
+    m = /gemini-(\d+)(?:\.(\d+))?/i.exec(id);
+    if (m) return { major: +m[1] || 0, minor: +m[2] || 0, has4o: 0 };
+  } else if (provider === 'claude') {
+    m = /claude-(?:sonnet|haiku|opus)-(\d+)(?:[.-](\d{1,2})(?![0-9]))?/i.exec(id) || /claude-(\d+)(?:[.-](\d{1,2})(?![0-9]))?-/i.exec(id);
+    if (m) return { major: +m[1] || 0, minor: +m[2] || 0, has4o: 0 };
+  }
+  return { major: 0, minor: 0, has4o: 0 };
+}
+function rankAiModels(provider, list) {
+  const scored = list.map(m => {
+    const id = String(m.id || '').toLowerCase();
+    const isDated = /(?:^|-)(?:20\d{6}|20\d{2}-\d{2}-\d{2})(?:-|$)/.test(id);
+    const isPreview = /(?:^|-)(?:preview|exp|experimental|beta|alpha|test|dev)(?:-|$)/i.test(id);
+    const isPinned = /-\d{3}$/.test(id);
+    const isLatest = /-latest$/i.test(id);
+    const v = parseAiVer(provider, id);
+    const ver = v.major * 45 + v.minor * 4 + v.has4o * 2;
+    let tier = 100, tierLabel = '';
+    if (provider === 'openai') {
+      if (/^(?:gpt|chatgpt)-.*-mini\b/.test(id)) { tier = 500; tierLabel = '平衡推薦'; }
+      else if (/^o\d+-mini\b/.test(id)) { tier = 440; tierLabel = '推理輕量'; }
+      else if (/-nano\b/.test(id)) { tier = 400; tierLabel = '最省快速'; }
+      else if (/^(?:gpt|chatgpt)-/.test(id) && !/-(?:pro|nano|mini)\b/.test(id)) { tier = 340; tierLabel = '標準旗艦'; }
+      else if (/^o\d+/.test(id) && !/-pro\b/.test(id)) { tier = 260; tierLabel = '深度推理'; }
+      else if (/-pro\b/.test(id)) { tier = 190; tierLabel = '高階旗艦'; }
+    } else if (provider === 'gemini') {
+      if (/flash/.test(id) && !/flash-lite|flash-8b|flash-thinking/.test(id)) { tier = 500; tierLabel = '平衡推薦'; }
+      else if (/flash-lite|flash-8b/.test(id)) { tier = 420; tierLabel = '最省快速'; }
+      else if (/\bpro\b|-pro-|-pro$/.test(id)) { tier = 320; tierLabel = '高階旗艦'; }
+      else if (/flash-thinking/.test(id)) { tier = 260; tierLabel = '深度思考'; }
+    } else if (provider === 'claude') {
+      if (/sonnet/.test(id)) { tier = 500; tierLabel = '平衡推薦'; }
+      else if (/haiku/.test(id)) { tier = 410; tierLabel = '最省快速'; }
+      else if (/opus/.test(id)) { tier = 300; tierLabel = '高階旗艦'; }
+    }
+    const stab = (isPreview ? -25 : 0) + (isDated ? -12 : 0) + (isPinned ? -10 : 0) + (isLatest ? -8 : 0);
+    const dm = /(20\d{2})-?(\d{2})-?(\d{2})/.exec(id);
+    return { ...m, _score: tier + ver + stab, _dateNum: dm ? +(dm[1] + dm[2] + dm[3]) : 0, tierLabel };
+  });
+  scored.sort((a, b) => b._score - a._score || b._dateNum - a._dateNum || (b.created || 0) - (a.created || 0) || a.id.localeCompare(b.id));
+  if (scored.length) scored[0].recommended = true;
+  return scored;
+}
+async function fetchOfficialAiModels(provider, key) {
+  if (!key) throw new Error('請先輸入 API Key。');
+  const spec = AI_PROVIDERS_META[provider];
+  if (!spec) throw new Error('不支援的 AI 服務');
+  const headers = provider === 'openai' ? { Authorization: `Bearer ${key}` }
+    : provider === 'gemini' ? { 'x-goog-api-key': key }
+      : { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' };
+  const found = new Map(), seen = new Set();
+  let cursor = '';
+  do {
+    if (seen.has(cursor)) throw new Error('模型清單分頁重複，請重新查詢。');
+    seen.add(cursor);
+    const qs = provider === 'gemini' ? `?pageSize=1000${cursor ? '&pageToken=' + encodeURIComponent(cursor) : ''}`
+      : provider === 'claude' ? `?limit=1000${cursor ? '&after_id=' + encodeURIComponent(cursor) : ''}` : '';
+    const r = await fetch(spec.endpoint + 'models' + qs, { method: 'GET', headers, credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store' });
+    if (!r.ok) { let t = ''; try { t = await r.text(); } catch {} throw new Error(`HTTP ${r.status}：${t.slice(0, 180) || '無法查詢模型清單，請確認金鑰或網路'}`); }
+    const d = await r.json();
+    for (const m of (d.models || d.data || [])) {
+      const id = m.id || (m.name && String(m.name).replace(/^models\//, ''));
+      if (!id) continue;
+      if (provider === 'gemini' && (!(m.supportedGenerationMethods || []).includes('generateContent') || /embedding|imagen|veo|aqa|tts|robotics|computer-use|deep-research|native-audio|\blive\b/i.test(id))) continue;
+      if (provider === 'openai' && (!/^(gpt-|chatgpt-|o[1-9]|ft:)/i.test(id) || /audio|image|transcrib|realtime|instruct|tts|embedding|whisper|dall-e|moderation|search|codex|sora|deep-research/i.test(id))) continue;
+      if (provider === 'claude' && !/^claude-/i.test(id)) continue;
+      found.set(id, { id, name: m.displayName || m.display_name || id, created: m.created || 0 });
+    }
+    cursor = d.nextPageToken || (d.has_more ? d.last_id : '');
+  } while (cursor);
+  if (!found.size) throw new Error('此金鑰目前沒有可用的文字生成模型。');
+  return rankAiModels(provider, [...found.values()]);
+}
+async function queryAiModels() {
+  const provider = $('provider').value || 'openai';
+  const key = $('api-key').value.trim();
+  const btn = $('aiQueryBtn'), hint = $('model-hint');
+  if (!key) {
+    if (hint) { hint.style.color = '#dc2626'; hint.textContent = '⚠ 請先貼上 API Key，再按「🔍 查詢官網模型」。'; }
+    $('api-key').focus();
+    return;
+  }
+  btn.disabled = true; btn.textContent = '查詢中…';
+  if (hint) { hint.style.color = '#0f766e'; hint.textContent = '正在連線官方 API 查詢最新可用模型…'; }
+  try {
+    const list = await fetchOfficialAiModels(provider, key);
+    aiModelCache[provider] = list;
+    renderModelSuggestions(provider);
+    $('model').value = list[0].id;
+    updateModelHint();
+    if (hint) { hint.style.color = '#15803d'; hint.textContent = `✓ 已查詢 ${list.length} 個文字模型，已自動推薦最佳 CP 值模型：${list[0].id}（可點模型欄下拉更換）`; }
+    toast(`已推薦最佳模型：${list[0].id}`);
+  } catch (e) {
+    if (hint) { hint.style.color = '#dc2626'; hint.textContent = '✕ 查詢失敗：' + e.message; }
+  } finally {
+    btn.disabled = false; btn.textContent = '🔍 查詢官網模型';
+  }
+}
 function syncProviderDefaults() {
   const provider = $('provider').value;
-  const preset = modelPresets[provider] || modelPresets.openai;
-  $('model').value = preset.default;
+  $('model').value = aiModelCache[provider]?.[0]?.id || '';
   renderModelSuggestions(provider); updateModelHint();
 }
 function renderModelSuggestions(provider = $('provider').value || 'openai') {
-  const preset = modelPresets[provider] || modelPresets.openai;
-  $('model-suggestions').innerHTML = preset.options.map(o => `<option value="${esc(o.value)}" label="${esc(o.label)}"></option>`).join('');
+  const list = aiModelCache[provider] || [];
+  $('model-suggestions').innerHTML = list.map(m => `<option value="${esc(m.id)}" label="${esc((m.recommended ? '⭐ CP值最佳推薦｜' : '') + (m.tierLabel ? m.tierLabel + '｜' : '') + m.name)}"></option>`).join('');
 }
 function updateModelHint() {
   const provider = $('provider').value || 'openai';
-  const preset = modelPresets[provider] || modelPresets.openai;
-  $('model-hint').textContent = `目前使用 ${provider === 'gemini' ? 'Gemini' : 'OpenAI'} 模型：${$('model').value.trim() || preset.default}。若遇到高需求、額度或速度問題，可改用快速模型 ${preset.fallback}，或複製提示詞到外部網站。模型名稱會隨服務更新，找不到模型時請到官方網站確認。`;
+  const name = AI_PROVIDERS_META[provider]?.name || provider;
+  const curModel = $('model').value.trim();
+  const hint = $('model-hint');
+  if (!hint) return;
+  hint.style.color = '';
+  if (curModel) hint.textContent = `目前設定 ${name} 模型：${curModel}。如模型更新或遇高需求，可按「🔍 查詢官網模型」或「改用快速模型」。`;
+  else hint.textContent = `尚未指定 ${name} 模型。貼上 API Key 後請按「🔍 查詢官網模型」自動推薦（若留空直接呼叫也會自動查詢）。`;
 }
 function apiSettings() {
   const provider = $('provider').value || 'openai';
-  return { provider, model: $('model').value.trim() || modelPresets[provider].default, key: $('api-key').value.trim(), temperature: $('temperature').value || '0.4', storageMode: $('api-storage-mode').value || 'session' };
+  return { provider, model: $('model').value.trim(), key: $('api-key').value.trim(), temperature: $('temperature').value || '0.4', storageMode: $('api-storage-mode').value || 'session' };
 }
 function saveApiSettings(quiet = false) {
   const s = apiSettings();
@@ -2383,12 +2478,12 @@ function loadApiSettings() {
   let localRaw = null, sessionRaw = null;
   try { localRaw = localStorage.getItem(API_KEY); sessionRaw = sessionStorage.getItem(API_KEY); } catch {}
   const raw = localRaw || sessionRaw;
-  $('provider').value = 'openai'; $('model').value = modelPresets.openai.default;
+  $('provider').value = 'openai'; $('model').value = '';
   if (raw) {
     try {
       const s = JSON.parse(raw);
-      const p = modelPresets[s.provider] ? s.provider : 'openai';
-      $('provider').value = p; $('model').value = s.model || modelPresets[p].default;
+      const p = AI_PROVIDERS_META[s.provider] ? s.provider : 'openai';
+      $('provider').value = p; $('model').value = s.model || '';
       $('api-key').value = s.key || ''; $('temperature').value = s.temperature || '0.4';
       $('api-storage-mode').value = localRaw ? 'local' : (s.storageMode || 'session');
     } catch { try { sessionStorage.removeItem(API_KEY); localStorage.removeItem(API_KEY); } catch {} }
@@ -2402,14 +2497,29 @@ function forgetApiKey() {
 }
 function renderAiSummary() {
   const s = apiSettings(), el = $('aiSummary'); if (!el) return;
-  el.textContent = s.key ? `已設定：${s.provider === 'gemini' ? 'Gemini' : 'OpenAI'}／${s.model}（${s.storageMode === 'local' ? '永久儲存' : '暫時儲存'}）` : '尚未設定 API Key。沒有金鑰也能用「複製提示詞」到外部 AI 網站。';
+  const name = AI_PROVIDERS_META[s.provider]?.name || s.provider;
+  el.textContent = s.key ? `已設定：${name}／${s.model || '（尚未指定，執行時自動查詢）'}（${s.storageMode === 'local' ? '永久儲存' : '暫時儲存'}）` : '尚未設定 API Key。沒有金鑰也能用「複製提示詞」到外部 AI 網站。';
 }
-function useFallbackModel() {
+async function useFallbackModel() {
   const provider = $('provider').value || 'openai';
-  const preset = modelPresets[provider] || modelPresets.openai;
-  $('model').value = preset.fallback; updateModelHint();
-  if ($('api-key').value.trim()) saveApiSettings(true);
-  toast(`已切換為快速模型 ${preset.fallback}，請再按「用 API 產生回覆」`);
+  const key = $('api-key').value.trim();
+  let list = aiModelCache[provider];
+  if ((!list || !list.length) && key) {
+    try {
+      list = await fetchOfficialAiModels(provider, key);
+      aiModelCache[provider] = list;
+      renderModelSuggestions(provider);
+    } catch {}
+  }
+  if (!list || !list.length) {
+    toast('請先在「AI 設定」貼上 API Key 並按「🔍 查詢官網模型」', 'error');
+    if (!$('aiDlg').open) $('aiDlg').showModal();
+    return;
+  }
+  const fast = list.find(m => /nano|flash-lite|flash-8b|haiku/i.test(m.id)) || list.find(m => m.id !== $('model').value.trim()) || list[0];
+  $('model').value = fast.id; updateModelHint();
+  if (key) saveApiSettings(true);
+  toast(`已切換為快速模型 ${fast.id}，請再按「用 API 產生回覆」`);
 }
 
 /* ---------- 呼叫 AI ---------- */
@@ -2434,13 +2544,23 @@ async function callAI() {
   const timeout = setTimeout(() => ctrl.abort('timeout'), 180000);
   setAiBusy(true);
   try {
+    let model = s.model;
+    if (!model) {
+      const list = aiModelCache[s.provider]?.length ? aiModelCache[s.provider] : await fetchOfficialAiModels(s.provider, s.key);
+      aiModelCache[s.provider] = list;
+      model = list[0].id;
+      $('model').value = model;
+      renderModelSuggestions(s.provider); updateModelHint(); saveApiSettings(true);
+    }
     const temperature = Math.min(1, Math.max(0, Number(s.temperature) || 0.4));
     const text = s.provider === 'gemini'
-      ? await callGemini({ key: s.key, model: s.model, prompt, temperature, signal: ctrl.signal })
-      : await callOpenAI({ key: s.key, model: s.model, prompt, temperature, signal: ctrl.signal });
+      ? await callGemini({ key: s.key, model, prompt, temperature, signal: ctrl.signal })
+      : s.provider === 'claude'
+        ? await callClaude({ key: s.key, model, prompt, temperature, signal: ctrl.signal })
+        : await callOpenAI({ key: s.key, model, prompt, temperature, signal: ctrl.signal });
     const target = state.docs.find(x => x.id === docId);
     if (target) {
-      target.ai = { text, at: Date.now(), provider: s.provider, model: s.model, mode, source: 'api' };
+      target.ai = { text, at: Date.now(), provider: s.provider, model, mode, source: 'api' };
       target.updatedAt = Date.now(); saveLocal(); renderSteps();
       if (target.id === state.currentId) { $('aiOut').value = text; renderAiMeta(); }
       toast(target.id === state.currentId ? '已取得 AI 回覆' : `「${docTitle(target)}」的 AI 回覆已完成`);
@@ -2449,20 +2569,20 @@ async function callAI() {
     if (ctrl.signal.aborted) {
       const why = ctrl.signal.reason === 'timeout' ? '等待超過 3 分鐘，已自動停止。可改用快速模型或外部網站。' : '已取消。';
       $('aiError').textContent = why; $('aiError').hidden = false;
-    } else { $('aiError').textContent = formatAIError(e, { provider: s.provider, model: s.model }); $('aiError').hidden = false; }
+    } else { $('aiError').textContent = formatAIError(e, { provider: s.provider, model: s.model || '自動查詢' }); $('aiError').hidden = false; }
   } finally { clearTimeout(timeout); session.aiAbort = null; setAiBusy(false); }
 }
 function formatAIError(error, { provider, model }) {
   const message = String(error?.message || error);
   const lower = message.toLowerCase();
-  const preset = modelPresets[provider] || modelPresets.openai;
-  const lines = [`AI 呼叫失敗（${provider === 'gemini' ? 'Gemini' : 'OpenAI'}／${model}）`, `原始訊息：${message}`, ''];
-  if (/high demand|overloaded|temporarily|try again later|503/.test(lower)) lines.push('判斷：目前模型需求量太高，通常是暫時狀況。', `建議：按「改用快速模型」切到 ${preset.fallback} 再試；或切換另一個服務；趕時間可複製提示詞到外部網站。`);
-  else if (/rate limit|quota|billing|429/.test(lower)) lines.push('判斷：可能是 API 額度、速率限制或帳單設定問題。', `建議：到 API 後台確認額度與帳單，或改用較省額度的 ${preset.fallback}。`);
+  const name = AI_PROVIDERS_META[provider]?.name || provider;
+  const lines = [`AI 呼叫失敗（${name}／${model}）`, `原始訊息：${message}`, ''];
+  if (/high demand|overloaded|temporarily|try again later|503/.test(lower)) lines.push('判斷：目前模型需求量太高，通常是暫時狀況。', '建議：按「改用快速模型」再試；或切換另一個服務；趕時間可複製提示詞到外部網站。');
+  else if (/rate limit|quota|billing|429/.test(lower)) lines.push('判斷：可能是 API 額度、速率限制或帳單設定問題。', '建議：到 API 後台確認額度與帳單，或按「改用快速模型」使用較省額度的模型。');
   else if (/api key|unauthorized|invalid|401|403|permission/.test(lower)) lines.push('判斷：API Key 可能錯誤、過期、權限不足，或此模型未開通。', '建議：重新貼上正確的 API Key，或先用外部網站。');
-  else if (/not found|does not exist|404|model/.test(lower)) lines.push('判斷：模型名稱可能已更新或不存在。', `建議：按「改用快速模型」，或到 AI 設定改選清單中的其他模型。`);
+  else if (/not found|does not exist|404|model/.test(lower)) lines.push('判斷：模型名稱可能已更新或不存在。', '建議：到「AI 設定」按「🔍 查詢官網模型」重新取得最新可用模型。');
   else if (/cors|failed to fetch|networkerror|load failed/.test(lower)) lines.push('判斷：網路、學校防火牆或瀏覽器限制擋住了連線。', '建議：改用「複製並開啟」外部網站，或換一個網路再試。');
-  else lines.push(`建議：先按「改用快速模型」切到 ${preset.fallback} 後重試，或複製提示詞到外部網站。`);
+  else lines.push('建議：先按「改用快速模型」或到「AI 設定」重新查詢模型後重試，或複製提示詞到外部網站。');
   return lines.join('\n');
 }
 async function callOpenAI({ key, model, prompt, temperature, signal }) {
@@ -2495,7 +2615,17 @@ async function callGemini({ key, model, prompt, temperature, signal }) {
   });
   let data = {}; try { data = await response.json(); } catch {}
   if (!response.ok) throw new Error(data.error?.message || `${response.status} ${response.statusText}`);
-  return (data.candidates || []).flatMap(c => c.content?.parts || []).map(p => p.text || '').filter(Boolean).join('\n') || 'AI 已回覆，但無法解析文字內容。';
+  return (data.candidates || []).flatMap(c => c.content?.parts || []).filter(p => !p.thought).map(p => p.text || '').filter(Boolean).join('\n') || 'AI 已回覆，但無法解析文字內容。';
+}
+async function callClaude({ key, model, prompt, temperature, signal }) {
+  const response = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST', signal,
+    headers: { 'Content-Type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
+    body: JSON.stringify({ model, max_tokens: 4096, temperature, messages: [{ role: 'user', content: prompt }] })
+  });
+  let data = {}; try { data = await response.json(); } catch {}
+  if (!response.ok) throw new Error(data.error?.message || `${response.status} ${response.statusText}`);
+  return (data.content || []).filter(b => b.type === 'text').map(b => b.text || '').filter(Boolean).join('\n') || 'AI 已回覆，但無法解析文字內容。';
 }
 
 /* ---------- 對照與採用 ---------- */
@@ -2822,6 +2952,7 @@ function bindEvents() {
       case 'ai-call': callAI(); break;
       case 'ai-cancel': session.aiAbort?.abort('user'); break;
       case 'ai-settings': $('aiDlg').showModal(); break;
+      case 'ai-query': queryAiModels(); break;
       case 'ai-fallback': useFallbackModel(); break;
       case 'ai-clear': { const d = cur(); if (!d?.ai) break; const prev = d.ai; d.ai = null; touch(); renderAi(); toast('已清除回覆', '', { label: '復原', fn: () => { d.ai = prev; touch(); renderAi(); } }); break; }
       case 'copy-ai': copyText($('aiOut').value); break;
